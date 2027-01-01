@@ -91,7 +91,7 @@ export async function createMissions(G) {
     ], settle: () => { st().oxygenatorOk = true; st().on.oxygenator = true; inv().made.gasket = 1; F().slept_n212 = 1; F().console = 1; S().stationOnline = true; st().o2 = Math.max(st().o2, 2.2); st().battery = Math.max(st().battery, 20); sv().s.rest = 95; } },
 
     { id: 'knock', title: 'Three in the morning', sol: 213, steps: [
-      { id: 'gear', text: 'Something knocked. Take the listener out of the suit locker', at: () => 'locker', done: () => !!F().listener, enter: () => { page('knock'); knocks(1); say('knock0', 3.4); } },
+      { id: 'gear', text: 'Something knocked. Take the listener out of the suit locker', at: () => 'locker', done: () => !!F().listener, enter: () => { page('knock'); knocks(.7); say('knock0', 3.4); } },
       { id: 'listen', text: 'Go outside and fire the listener', done: () => !!F().listened || !G.explore?.pulse, enter: () => say('listener', .5) },
       { id: 'walk', text: 'Something answered, out east. Find it', at: () => F().listened > 2 || !G.explore?.pulse ? SPLINTER : null, done: () => dist(SPLINTER) < 17, enter: () => { say('answered', 2.5); G.audio?.music?.('tension'); } },
       { id: 'look', text: 'Look closely at what is growing in the crack', at: () => 'life_thread', done: () => alive('thread') || !G.life?.nearest, enter: () => { flag('splinter'); page('splinter'); } },
