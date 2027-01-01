@@ -102,7 +102,7 @@ export function createCompanion(G) {
     C.doing = 'keeping an eye on things'; if (task !== 'rest') { task = 'rest'; freeSpot(-17, -24); go(spot.x, spot.z, 1, PI * .5); } if (tries && (tT > 30)) { tries = 0; tT = 0; }
   }
   const fxp = V(), camD = V(); let sweepT = 0, sideK = 1, hold = 0;
-  const open = s => { if (s.found || s.state === 'found' || s.id === 'grandad' || s.id === 'oldrover') return false; const m = S(); if (!m) return false; if (s.need && !(m.flags?.[s.need])) return false; return !(m.found?.includes?.(s.id) || m.signals?.[s.id] === 'found' || m.signals?.[s.id]?.found || G.explore?.found?.has?.(s.id)); };
+  const open = s => { if (s.found || s.state === 'found' || s.id === 'grandad' || s.id === 'oldrover') return false; const m = S(); if (!m) return false; if (s.need && !G.missions.reached?.(s.need)) return false; return !(m.found?.includes?.(s.id) || m.signals?.[s.id] === 'found' || m.signals?.[s.id]?.s === 'found' || G.explore?.found?.has?.(s.id)); };
   function thinkFollow(dt) {
     const P = G.player; if (!P) return; const inMule = !!G.rover?.driving, px = inMule ? G.rover.pos.x : P.pos.x, pz = inMule ? G.rover.pos.z : P.pos.z, d = hypot(px - pos.x, pz - pos.z); C.doing = 'coming along';
     if (hintT > 0) { hintT -= dt; C.doing = 'pointing at something'; if (hintT <= 0) { hint = 45 + 25 * ((t * .37) % 1); face = NaN; } else if (d < 16) { halt(); face = atan2(hintX - pos.x, hintZ - pos.z); return; } else hintT = 0; }
