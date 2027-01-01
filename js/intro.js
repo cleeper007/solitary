@@ -204,7 +204,7 @@ if (G.sites?.deckY !== undefined || G.scene.getObjectByName('heron')) { DECK = (
   // wake_up rests on its backpack, but the clip holds the whole body a hand's breadth too high until the boots take the weight
   const LOW = .14; let rate = 1, wakeT = 0, gloveJet = null; const wakeAt = (t, r) => { wakeT = t; rate = r; pl().play?.('wake_up', { hold: true, start: t, speed: r, fadeIn: .001 }); };
   function rise(t, dt) {
-    wakeT += dt * rate; const p = pl(); if (p.model) p.model.position.y = -LOW * (1 - smooth(2.5, 4.2, wakeT)) - .1 * smooth(5, 5.9, wakeT) * (1 - smooth(7.1, 8, wakeT)); // and again on hands and knees, where the palms hang in the air const gone = smooth(1, 8, wakeT); post({ damage: lerp(.85, .18, gone), visorFrost: .3 * (1 - smooth(.5, 3, wakeT)) });
+    wakeT += dt * rate; const p = pl(); if (p.model) p.model.position.y = -LOW * (1 - smooth(2.5, 4.2, wakeT)) - .1 * smooth(5, 5.9, wakeT) * (1 - smooth(7.1, 8, wakeT)); /* and again on hands and knees, where the palms hang in the air */ const gone = smooth(1, 8, wakeT); post({ damage: lerp(.85, .18, gone), visorFrost: .3 * (1 - smooth(.5, 3, wakeT)) });
     const b = p.bone?.('hand.L'); if (b && gloveJet) { b.getWorldPosition(gloveJet.pos); const y = p.yaw; gloveJet.dir?.set?.(Math.cos(y) * .9, .4, -Math.sin(y) * .9); } }
   function leak() { gloveJet = quiet(() => G.fx?.emitter?.('vent', { pos: V(...rel(0, .5, .3)), dir: V(0, 1, 0), rate: .8, scale: .35 })) ?? null; if (gloveJet) emit.push(gloveJet); quiet(() => G.audio?.loop?.('vent', true, { vol: .5 })); }
 
@@ -252,8 +252,9 @@ if (G.sites?.deckY !== undefined || G.scene.getObjectByName('heron')) { DECK = (
   };
   // one press: next beat. A long press or Escape: all of it
   const down = () => { if (I.busy && !ended && held === -1) { if (card) { if (card > .6) finish(); } else held = 0; } }, up = () => { if (held >= 0 && I.busy) { held = -1; fill.style.transform = ''; nextBeat(); } held = -1; };
-  addEventListener('keydown', e => { if (!I.busy || e.repeat) return; if (e.code === 'Escape') I.skip(); else if (['Space', 'Enter', 'KeyE'].includes(e.code)) { e.preventDefault(); down(); } }); addEventListener('keyup', e => { if (['Space', 'Enter', 'KeyE'].includes(e.code)) up(); });
+  addEventListener('keydown', e => { if (!I.busy || e.repeat) return; if (e.code === 'Escape') setTimeout(I.skip, 0); /* after ui.js has had the key, or its pause menu would open on the first playable frame */ else if (['Space', 'Enter', 'KeyE'].includes(e.code)) { e.preventDefault(); down(); } }); addEventListener('keyup', e => { if (['Space', 'Enter', 'KeyE'].includes(e.code)) up(); });
   addEventListener('pointerdown', e => { if (!e.button) down(); }); addEventListener('pointerup', up); addEventListener('pointercancel', () => { held = -1; fill.style.transform = ''; }); addEventListener('blur', () => { held = -1; fill.style.transform = ''; });
+  G.events.on('pointerunlock', () => { if (I.busy && document.hasFocus()) I.skip(); }); // a locked pointer swallows Escape and only tells us this way
   I.debug = { go: k => { go(list.findIndex(x => x.k === k)); }, get at() { return [list[i]?.k, +t.toFixed(2)]; }, SH, BEATS };
   return I;
 }
