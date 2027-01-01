@@ -39,7 +39,7 @@ export function createMap(G, U) {
     const X = x => W / 2 + (x - view.x) * view.k, Z = z => HH / 2 + (z - view.z) * view.k;
     function draw() {
       if (!W) return fit(); cx.fillStyle = '#1a110b'; cx.fillRect(0, 0, W, HH);
-      if (plate) { cx.imageSmoothingQuality = 'high'; cx.drawImage(plate, X(-HALF), Z(-HALF), 2 * HALF * view.k, 2 * HALF * view.k); } else { slice(G.shot ? 9000 : 14); cx.fillStyle = '#f1eadc'; cx.font = '16px B612,sans-serif'; cx.fillText('Drawing the relief', 20, 34); }
+      if (plate) { cx.imageSmoothingQuality = 'high'; cx.drawImage(plate, X(-HALF), Z(-HALF), 2 * HALF * view.k, 2 * HALF * view.k); } else { slice(G.shot ? 9000 : 14); cx.fillStyle = '#f1eadc'; cx.font = '16px B612,sans-serif'; cx.textAlign = 'left'; cx.fillText('Drawing the relief', 20, 34); }
       cx.font = '14px B612,sans-serif'; cx.textBaseline = 'middle'; const halo = (t, x, y, al = 'left', col = '#fffaf0') => { cx.textAlign = al; cx.lineWidth = 4; cx.strokeStyle = 'rgba(26,17,11,.82)'; cx.lineJoin = 'round'; cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y); };
       const M = G.missions, st = M?.state, S = G.survival, p = G.player?.pos; if (!M) return;
       // how far half a tank goes, out and back, from the station
