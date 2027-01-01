@@ -1,6 +1,7 @@
 // Story state machine, interactables and scripted moments. No DOM, no three.js import.
 // UI is driven only through events: 'objective','chapter','caption','log','toast','ui','ending','found','missed'.
 import { LOG, SAY, PLACES, FINDS, CORES, RADIO, DEATH, ENDINGS, COLOUR, POOL } from './story.js';
+import * as LORE from './lore.js';
 
 const HOME = { x: 0, z: 9 };
 const ANCHOR = { // used when world.js has not registered the interactable. Contract positions.
@@ -41,8 +42,8 @@ export async function createMissions(G) {
   const at = v => { if (typeof v !== 'string') return pt(v); const [n, d] = v.split('+'), p = site[n] ?? pt(raw[n]) ?? pt(EXTRA[n]); return { x: p.x + (d ? d * .8 : 0), z: p.z + (d ? d * .6 : 0) }; };
 
   // ------------------------------------------------------------------ state
-  const blank = () => ({ running: false, idx: 0, step: 0, flags: {}, done: [], log: [], found: [], said: {}, stationOnline: false, endless: false, route: 0, debris: [1, 1, 1, 1, 1], beacons: [0, 0, 0, 0, 0, 0], pods: [0, 0, 0], landing: null, ended: null, missed: false, lastSol: 212, calls: 0, callSol: 0, cores: [] });
-  const M = { state: blank(), site, RADIO, DEATH, ENDINGS, PLACES, FINDS, CORES, PANTRY, SOUNDER, LOG };
+  const blank = () => ({ running: false, idx: 0, step: 0, flags: {}, done: [], log: [], found: [], said: {}, stationOnline: false, endless: false, route: 0, debris: [1, 1, 1, 1, 1], beacons: [0, 0, 0, 0, 0, 0], pods: [0, 0, 0], landing: null, ended: null, missed: false, lastSol: 212, calls: 0, callSol: 0, cores: [], life: [], pages: [] });
+  const M = { LORE, state: blank(), site, RADIO, DEATH, ENDINGS, PLACES, FINDS, CORES, PANTRY, SOUNDER, LOG };
   const S = () => M.state, F = () => M.state.flags;
   const say = (k, delay = 0) => { if (!SAY[k] || S().said[k]) return; S().said[k] = 1; emit('caption', { text: SAY[k], key: k, delay }); };
   const log = k => { if (!LOG[k] || S().log.some(l => l.k === k)) return; S().log.push({ k, sol: G.time.sol, hour: G.time.hour }); emit('log', { key: k, title: LOG[k][0], text: LOG[k][1] }); };
@@ -291,6 +292,7 @@ export async function createMissions(G) {
     const r = G.interactables.find(k => k.id === 'rover');
     if (r && !r.gamePatched) { const was = r.enabled; r.gamePatched = true; r.enabled = () => !isStep('storm', 'link') && !isStep('airburst') && was(); own.set('rover', r); }
   }
+  M.reached = id => id in F() ? !!F()[id] : MISSIONS.some(m => m.id === id) ? S().running && reachedMission(id) : false;
   M.posOf = id => { if (id == null) return null; if (typeof id === 'object') return id; if (id === 'rover') return G.rover?.pos ?? null; const it = own.get(id) ?? G.interactables.find(k => k.id === id); if (it) return it.pos; const a = ANCHOR[id]; return a ? { x: a[0], y: a[1], z: a[2] } : null; };
   M.use = id => { const a = bound.get(id), it = own.get(id); if (!a || !S().running || sv().dead || a.label() == null) return false; a.use(it); check(); return true; };
   G.events.on('use', d => M.use(d?.id));

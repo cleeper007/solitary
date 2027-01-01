@@ -52,6 +52,7 @@ export async function createPlayer(G) {
   // ---------- ground query shared with controller: terrain + station floors/ramps
   const _n = new V3();
   P.groundAt = (x, z, yRef = P.pos.y, stepUp = 0.45, out = null) => {
+    const over = G.groundOverride?.(x, z, yRef); if (over != null) { if (out) { const e = .3; out.floor = null; out.y = over; out.n.set((G.groundOverride(x - e, z, yRef) ?? over) - (G.groundOverride(x + e, z, yRef) ?? over), 2 * e, (G.groundOverride(x, z - e, yRef) ?? over) - (G.groundOverride(x, z + e, yRef) ?? over)).normalize(); } return over; } // the Hollow
     let y = G.terrain?.height ? G.terrain.height(x, z) : 0, floor = null;
     for (const f of G.floors) {
       const r = f.ramp; let fy;
