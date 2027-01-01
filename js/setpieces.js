@@ -1,9 +1,10 @@
-// Story staging: title camera, opening, relay, beacons, landing, small finds. Uses G.props models when they exist,
+// Story staging: title camera, relay, beacons, landing, small finds. Uses G.props models when they exist,
 // plain procedural stand-ins when they do not. Visual only: nothing here decides story progress.
 import * as THREE from 'three';
+import { createIntro } from './intro.js';
 
 export async function createSetpieces(G, U) {
-  const P = { busy: false }, group = new THREE.Group(); group.name = 'setpieces'; G.scene.add(group);
+  const P = {}, group = new THREE.Group(); group.name = 'setpieces'; G.scene.add(group);
   const gy = (x, z) => G.terrain?.height?.(x, z) ?? 0, v = (x, y, z) => new THREE.Vector3(x, y, z), M = () => G.missions, S = () => G.survival;
   const rnd = (i => () => (i = (i * 16807) % 2147483647) / 2147483647)(4242);
   const std = (c, r = .7, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...(e ? { emissive: e, emissiveIntensity: 1 } : {}) });
@@ -78,38 +79,9 @@ export async function createSetpieces(G, U) {
     C.cine([{ t: 0, pos: g(-13, 33.5, 1.15), look: [1.5, 2.3, 2], fov: 42 }, { t: 45, pos: g(-7.5, 35, 1.5), look: [2.5, 2.2, 2], fov: 42 }, { t: 90, pos: g(-13, 33.5, 1.15), look: [1.5, 2.3, 2], fov: 42 }], { loop: true, hand: .5, blendOut: 0 }).catch?.(() => {});
   };
 
-  // ------------------------------------------------------------------ the opening. About 20 s, any key skips.
-  let clock = 0, waits = [], skipped = false; const wait = s => skipped ? Promise.resolve() : new Promise(r => waits.push({ t: clock + s, r }));
-  P.skip = () => { skipped = true; for (const w of waits.splice(0)) w.r(); };
-  const anyKey = e => { if (P.busy && ['Space', 'Enter', 'Escape', 'KeyE'].includes(e.code)) P.skip(); };
-  addEventListener('keydown', anyKey); addEventListener('pointerdown', () => { if (P.busy && clock > 1.2) P.skip(); });
-  const note = document.createElement('p'); note.style.cssText = 'position:absolute;right:28px;bottom:22px;font-size:14px;color:rgba(241,234,220,.7);z-index:9;text-shadow:0 1px 4px rgba(19,12,8,.9)';
-  P.intro = async diff => {
-    const C = G.controller, pl = G.player, post = o => G.post?.set?.(o); P.busy = true; skipped = false; clock = 0; waits = []; U.sync();
-    note.textContent = document.body.classList.contains('touch') ? 'Tap to skip' : 'Space to skip'; U.root.append(note);
-    const sp = [-11, 34]; G.time.scale = 0; G.time.sol = 212; if (!G.params.has('hour')) G.time.hour = 13.4; if (G.env) G.env.dust = 0; G.sky?.refresh?.();
-    // the station as it was a minute ago
-    const W = (a, b) => { try { G.world?.setState?.(a, b); } catch { /* world not there */ } }; for (let i = 0; i < 8; i++) W('panel_' + i, 'ok'); for (let i = 0; i < 3; i++) W('breach_' + i, 'patched'); W('mast', 'up'); for (let i = 0; i < 6; i++) W('planter_' + i, .8);
-    try {
-      if (C?.cine && pl) {
-        pl.enabled = false; pl.teleport(sp[0], null, sp[1], Math.PI * .93); const h0 = gy(sp[0], sp[1]);
-        // calm for two seconds, then the streak (1.7 s), the flash, the boom 1.5 s behind it, and the pieces landing
-        G.audio?.music?.('calm'); C.cine([{ t: 0, pos: [sp[0] + 4.4, h0 + 1.25, sp[1] + 5.2], look: [sp[0] - .2, h0 + 1.75, sp[1] - 2], fov: 40 }, { t: 2.4, pos: [sp[0] + 4.1, h0 + 1.2, sp[1] + 5.0], look: [sp[0] - .2, h0 + 1.95, sp[1] - 2], fov: 40 }, { t: 4.4, pos: [sp[0] + 3.7, h0 + 1.05, sp[1] + 4.7], look: [sp[0], h0 + 2.9, sp[1] - 4], fov: 46 }, { t: 9, pos: [sp[0] + 3.5, h0 + 1.0, sp[1] + 4.5], look: [sp[0] + .2, h0 + 2.3, sp[1] - 4], fov: 48 }], { blendOut: 0 }); G.post?.cut?.();
-        pl.play?.('wrist_check'); await wait(2.2); pl.stop?.(); pl.play?.('look_up', { hold: true }); G.fx?.airburst?.(v(-60, 0, -40)); await wait(1.7); C.addTrauma?.(.25); await wait(1.5); C.addTrauma?.(1); pl.stop?.(); pl.play?.('stumble');
-        await wait(1.0); C.addTrauma?.(1); W('mast', 'fallen'); for (const i of [1, 2, 4, 6, 7]) W('panel_' + i, 'scattered'); await wait(.55); post({ fade: 1, fadeColor: [.02, .013, .009] }); G.audio?.play?.('impact'); await wait(1.5);
-      }
-    } catch (e) { console.warn('[intro]', e); }
-    M().newGame(diff); W('mast', 'fallen'); G.time.scale = 1; P.sync(); G.audio?.music?.(null); post({ fade: 1, damage: .8 }); G.audio?.play?.('alarm_low');
-    try {
-      if (C?.cine && pl) {
-        pl.enabled = false; const p = pl.pos, yaw = pl.yaw, f = v(Math.sin(yaw), 0, Math.cos(yaw)), s = v(f.z, 0, -f.x), at = (a, b, c) => p.clone().addScaledVector(f, a).addScaledVector(s, b).add(v(0, c, 0));
-        // wake_up is 11 s at normal speed: face down, hands under at 5.4, on her feet at 9.2
-        const sp1 = 1.35, a = pl.play?.('wake_up', { hold: false, speed: sp1 }); C.cine([{ t: 0, pos: at(1.5, 1.35, .42), look: at(.35, 0, .28), fov: 38 }, { t: 3.4, pos: at(1.45, 1.6, .6), look: at(.25, 0, .5), fov: 40 }, { t: 5.6, pos: at(.6, 2.3, 1.15), look: at(.1, 0, 1.0), fov: 44 }, { t: 8.2, pos: at(-2.7, -.6, 1.72), look: at(6, -.1, 1.55), fov: 52 }], { blendOut: .9 }); G.post?.cut?.();
-        for (let k = 0; k < 16 && !skipped; k++) { post({ fade: 1 - (k + 1) / 16 }); await wait(.11); } post({ fade: 0 }); M().debug.say('wake0'); await wait(2.6); G.audio?.play?.('alarm'); M().debug.say('wake1'); await wait(3.6); if (skipped) pl.stop?.(); else await Promise.race([a?.done ?? null, wait(1.2)]);
-      }
-    } catch (e) { console.warn('[intro]', e); }
-    post({ fade: 0 }); C?.cine?.(null); if (pl) { pl.enabled = true; } if (C) { C.yaw = G.player.yaw; C.pitch = .12; } note.remove(); P.busy = false; if (skipped) { M().debug.say('wake1'); } U.sync();
-  };
+  // ------------------------------------------------------------------ the opening lives in js/intro.js
+  const intro = createIntro(G, U, { sync: () => P.sync() }); P.opening = intro; P.intro = diff => intro.run(diff); P.skip = () => intro.skip();
+  Object.defineProperties(P, { busy: { get: () => intro.busy, enumerable: true }, phase: { get: () => intro.phase, enumerable: true } }); // phase: 'before' the fall, 'after' it, null outside the opening
 
   // ------------------------------------------------------------------ wayfarer comes down
   G.events.on('cine', c => { if (c?.id !== 'landing') return; const C = G.controller, p = G.player?.pos; if (!C?.cine || !p || !c.pos) return; const pad = v(c.pos.x, gy(c.pos.x, c.pos.z), c.pos.z), d = v(p.x - pad.x, 0, p.z - pad.z).normalize(), eye = pad.clone().addScaledVector(d, 58); eye.y = gy(eye.x, eye.z) + 1.7; P.landCam = { obj: new THREE.Object3D(), eye }; P.landCam.obj.position.copy(pad).y += 120; group.add(P.landCam.obj); if (G.player) G.player.enabled = false; U.hideHud(true); G.player?.play?.('look_up', { hold: true }); C.cine([{ t: 0, pos: eye, look: P.landCam.obj, fov: 44 }, { t: 15, pos: eye.clone().add(v(0, .1, 0)), look: P.landCam.obj, fov: 36 }, { t: 21, pos: eye.clone().add(v(0, .2, 0)), look: P.landCam.obj, fov: 34 }], { blendOut: 1.5 }); });
@@ -135,7 +107,7 @@ export async function createSetpieces(G, U) {
     const on = !G.shot && S()?.s.integrity < 60 && M()?.state?.running && M().state.idx === 0 && !S().dead; if (!on) { if (jet) { jet.stop?.(); jet = null; } return; }
     const b = G.player?.bone?.('hand.L'); if (!b) return; b.getWorldPosition(gp); const y = G.player.yaw; gd.set(Math.cos(y) * .9, .35, -Math.sin(y) * .9); jet ??= G.fx?.emitter?.('vent', { pos: gp, dir: gd, rate: .8, scale: .35 }) ?? null; if (jet) { jet.pos?.copy?.(gp); jet.dir?.copy?.(gd); } };
   P.update = dt => {
-    for (let i = waits.length - 1; i >= 0; i--) if (waits[i].t <= clock) waits.splice(i, 1)[0].r(); clock += dt || G.time.dt;
+    intro.update(dt);
     if (dt) gloveJet(); if (!built) return; if ((t += dt) > .5) { t = 0; P.sync(); if (!P.titleOn && !P.busy && G.time.scale === .12) G.time.scale = 1; }
     if (dt) { landing(dt); if (M().state) { doors(dt); hands(dt); } } const st = M().state; if (st.beacons.some(b => b)) { const ph = G.time.elapsed; for (let i = 0; i < 6; i++) for (const m of items['beacon_' + i]?.lit ?? []) m.emissiveIntensity = (Math.sin(ph * 3.1 - i * .5) > .2 ? 14 : 1.2); }
   };
