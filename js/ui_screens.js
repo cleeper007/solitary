@@ -3,6 +3,7 @@ import { h, fill, clamp, fmtHour, fmtDist, CAIRN } from './ui.js';
 import { createMap } from './ui_map.js';
 import { createDish, createRadio } from './ui_radio.js';
 import { recipeName } from './inventory.js';
+import { PREMISE } from './intro.js';
 
 const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.500 8.500l3.500 4 7.500-9"/></svg>', RING = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.600"><circle cx="8" cy="8" r="5.500"/></svg>', NOW = '<svg viewBox="0 0 16 16" fill="none" stroke="#dbe35a" stroke-width="2"><path d="M8 1.500l5 6.500-5 6.500-5-6.500z"/></svg>';
 const KEYS = [['W A S D', 'Walk'], ['Shift', 'Long skipping run'], ['Space', 'Jump', 'nojet'], ['Space', 'Jump. Hold it in the air to fire the jets, tap to hover, and save a puff for the landing', 'jet'], ['Q', 'Thump the ground and listen', 'listener'], ['Mouse', 'Move it to look around. Click to capture it, wheel to zoom'], ['Hold E', 'Use whatever is in front of you. Long jobs finish by themselves, and wait if you walk off'], ['F or Tab', 'Wrist computer'], ['M', 'Map'], ['J, N', 'Log and field notes'], ['L', 'Suit lamps'], ['R', 'Get out of the Mule'], ['V', 'Switch shoulder'], ['P', 'Photo mode'], ['H', 'This page'], ['Esc', 'Pause']];
@@ -18,7 +19,7 @@ export function createScreens(G, U) {
   // ------------------------------------------------------------------ title
   function title() {
     G.setpieces?.titleCam?.(true); G.audio?.music?.('title'); const has = S()?.hasSave?.(), cur = has ? S().disk().current : null;
-    const el = h('div.title', h('div', { html: CAIRN }), h('h1', 'Solitary'), h('p.say', 'Jezero Crater, Mars. One caretaker, one station, and a ship that needs to hear a voice by Sol 224.'),
+    const el = h('div.title', h('div', { html: CAIRN }), h('h1', 'Solitary'), h('p.say', PREMISE),
       h('nav', { 'aria-label': 'Main menu' }, has ? lnk('Continue', () => { const pts = S().disk(); U.fadeTo(() => { S().continueGame(); U.start(); }); }, `${when(cur)}, ${S().DIFF[cur.difficulty]?.name}`, { 'data-first': true }) : null,
         lnk('New game', () => U.open('new'), null, has ? {} : { 'data-first': true }), lnk('Settings', () => U.open('settings')), lnk('Controls', () => U.open('controls'))),
       h('p.foot', 'Terrain from HiRISE orbital data.', h('br'), 'Headphones help.'));
