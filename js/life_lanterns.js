@@ -1,6 +1,6 @@
 // Lanterns: nodding stalks that stay buried by day, rise at dusk and hang a cold light over the ground. Shy of boots, jumps and lamps.
 import * as THREE from 'three';
-import { organic, glowMaterial, addMesh, instanced, rng, clamp, sst, damp, hourIn, BIG } from './life_kit.js';
+import { organic, glowMaterial, addMesh, instanced, rng, clamp, sst, damp, hourIn, lampLit } from './life_kit.js';
 
 export const L = { // tuning
   dusk: 17.8, dawn: 5.5, spread: .45, rise: 2.6, open: 2.1, shut: .16, sink: .75,
@@ -95,8 +95,8 @@ const POOL_F = /* glsl */`
 varying vec3 vC; varying vec2 vW;
 vec4 glowShade() {
   float r = length(vW); if (r > 1.0) discard; float e = (1.0 - r * r); e *= e; float n = vn(vLW.xz * 30.0), m = vn(vLW.xz * 170.0);
-  vec3 c = vec3(0.15, 0.82, 0.90) * (exp(-r * r * 6.0) * 0.0150 + 0.0022) * vC.x * uGain;
-  c += uAmb * vec3(-0.30, 0.95, 0.85) * (smoothstep(0.38, 0.8, n * 0.6 + m * 0.5) * exp(-r * r * 7.0) + 0.40 * exp(-r * r * 12.0)) * vC.y; // glow from below, between the grains
+  vec3 c = vec3(0.13, 0.70, 0.98) * (exp(-r * r * 6.0) * 0.0120 + 0.0020) * vC.x * uGain;
+  c += uAmb * vec3(-0.35, 0.85, 1.05) * (smoothstep(0.38, 0.8, n * 0.6 + m * 0.5) * exp(-r * r * 7.0) + 0.40 * exp(-r * r * 12.0)) * vC.y; // glow from below, between the grains
   return vec4(c * e, (exp(-r * r * 420.0) * 0.5 + exp(-r * r * 60.0) * 0.2 * (0.5 + n)) * (0.3 + 0.7 * vC.z) * e); // disturbed soil round the foot
 }`;
 const AIR_V = /* glsl */`
@@ -159,7 +159,7 @@ export function createLanterns(G, group, Q, groundY, sites) {
   G.events.on('land', e => { const p = e?.pos ?? G.player?.pos; if (p && !idle) shock(p.x, p.z, L.landR * clamp((e?.speed ?? 2) / 3, .6, 1.4), 1); });
   G.events.on('jump', () => { const p = G.player?.pos; if (p && !idle) shock(p.x, p.z, L.jumpR, .9); });
   function senses(P) { // what the player and the rover are doing to this patch of ground right now
-    const R = G.rover, px = P.pos.x, pz = P.pos.z, sp = P.speed ?? 0, foot = !P.seated && !P.indoors, r = !foot || !P.grounded ? 0 : sp > 3.6 ? L.runR : sp > 1.75 ? L.lopeR : sp > .25 ? L.walkR : 0, lamp = foot && P.lamps, yaw = P.look?.w ? P.look.yaw : P.yaw, lx = Math.sin(yaw), lz = Math.cos(yaw);
+    const R = G.rover, px = P.pos.x, pz = P.pos.z, sp = P.speed ?? 0, foot = !P.seated && !P.indoors, jet = foot && G.explore?.jet?.on && P.pos.y - T.height(px, pz) < 7, r = jet ? 7 : !foot || !P.grounded ? 0 : sp > 3.6 ? L.runR : sp > 1.75 ? L.lopeR : sp > .25 ? L.walkR : 0, lamp = foot && P.lamps, yaw = P.look?.w ? P.look.yaw : P.yaw, lx = Math.sin(yaw), lz = Math.cos(yaw);
     const rv = R?.pos && Math.abs(R.speed ?? 0) > .4 ? L.roverR : 0, rl = R?.headlights ? 1 : 0, rx = Math.sin(R?.yaw ?? 0), rz = Math.cos(R?.yaw ?? 0);
     for (const C of cols) if (C.on) for (const q of C.list) {
       const dx = q.x - px, dz = q.z - pz, d = Math.hypot(dx, dz);
@@ -200,10 +200,10 @@ export function createLanterns(G, group, Q, groundY, sites) {
           // light: slow breathing that drifts through the colony, a passing answer to the listener, and a shared beat while it is getting used to the player
           const own = .80 + .20 * Math.sin(now * .85 + q.ph * .6 + q.x * .5), beat = .78 + .5 * Math.pow(.5 + .5 * Math.sin(now * 2.1 - d * .9), 3), heard = q.heardAt < 0 ? 0 : Math.max(0, 1 - Math.abs(now - q.heardAt - .25) / (now < q.heardAt + .25 ? .35 : 1.3));
           const e = sst(.05, .95, q.open), age = now - q.heardAt; q.glow = damp(q.glow, e * ((1 - face) * own + face * beat) * (.75 + .3 * q.sc) * (1 + 2.1 * heard), q.calm > 0 ? 22 : 9, dt);
-          q.seep = q.heardAt < 0 || age < 0 ? 0 : sst(0, .5, age) * (1 - sst(7, 12, age)) * (.72 + .28 * Math.sin(now * 2.2 - d * .25)) * (1 - e) * (night ? 1.6 : .8) + (night && q.calm > 0 ? .0 : 0);
+          q.seep = q.heardAt < 0 || age < 0 ? 0 : sst(0, .5, age) * (1 - sst(7, 12, age)) * (.72 + .28 * Math.sin(now * 2.2 - d * .25)) * (1 - e) * (night ? 1.8 : 1.5) + (night && q.calm > 0 ? .0 : 0);
           if (q.open > .7) { if (d < L.near) near++; } if (q.rise > .004) up++; if (q.rise > .004 || q.seep > .002) vis = 1;
           const o = q.i * 4, a = C.state.array; a[o] = q.rise < 1 ? 1 - Math.pow(1 - q.rise, 1.6) : 1; a[o + 1] = q.open; a[o + 2] = q.glow; a[o + 3] = q.quiver;
-          const k = q.k * 4; st[k] = a[o]; st[k + 1] = q.open; st[k + 2] = q.glow; const w = (N_MAX + q.k) * 4; st[w + 1] = q.ly - (1 - a[o]) * .5; st[w + 3] = q.seep;
+          const k = q.k * 4; st[k] = a[o]; st[k + 1] = q.open; st[k + 2] = q.glow * (1 - .93 * lampLit(q.x, q.y, q.z)); const w = (N_MAX + q.k) * 4; st[w + 1] = q.ly - (1 - a[o]) * .5; st[w + 3] = q.seep;
         }
         C.fresh = false; C.show(!!vis); if (vis) { C.state.needsUpdate = true; stTex.needsUpdate = true; }
       }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FOG_GLSL, ATM_UNIFORMS } from './sky.js';
 
-export const shared = { uT: { value: 0 }, uPx: { value: .001 }, uAmb: { value: new THREE.Vector3(.003, .003, .003) } };
+export const shared = { uT: { value: 0 }, uPx: { value: .001 }, uSunE: { value: new THREE.Color(0, 0, 0) }, uAmb: { value: new THREE.Vector3(.003, .003, .003) } };
 export const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 export const sst = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -28,11 +28,11 @@ export function organic({ key, vert, frag, uniforms = {}, dynamic = false, trans
     Object.assign(s.uniforms, shared, uniforms);
     s.vertexShader = s.vertexShader.replace('void main() {', `uniform float uT, uPx; varying vec3 vLW;\n${NOISE}${vert}\nvoid main() {\n vec3 lifeP, lifeN; lifeVertex(lifeP, lifeN); vLW = lifeP;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = lifeN;').replace('#include <begin_vertex>', 'vec3 transformed = lifeP;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uT; varying vec3 vLW;\n${NOISE}${frag}\nvoid main() {\n vec3 lifeGlow = vec3(0.0);`)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uT; uniform vec3 uSunE; varying vec3 vLW;\n${NOISE}${frag}\nvoid main() {\n vec3 lifeGlow = vec3(0.0);`)
       .replace('#include <normal_fragment_maps>', /* glsl */`
         { vec3 rd = normalize(vLW - cameraPosition), wn = normalize(normal * mat3(viewMatrix)); vec3 back = vec3(0.0);
           #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-            float bl = max(-dot(wn, uAtm[0].xyz), 0.0); if (bl > 0.0 && uAtm[25].g > 0.002) back = uAtm[25].rgb * bl * atmSunShadow(-vViewPosition, viewMatrix) * 0.3183;
+            float bl = max(-dot(wn, uAtm[0].xyz), 0.0); if (bl > 0.0 && uSunE.g > 0.002) back = uSunE * bl * atmSunShadow(-vViewPosition, viewMatrix) * 0.3183;
           #endif
           lifeShade(wn, rd, back, diffuseColor.rgb, diffuseColor.a, lifeGlow); }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += lifeGlow;');
@@ -58,4 +58,17 @@ export function instanced(base, attrs, count) { // base: BufferGeometry, attrs: 
   const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
   for (const k in attrs) { const a = new THREE.InstancedBufferAttribute(new Float32Array(count * attrs[k][0]), attrs[k][0]); if (attrs[k][1]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
   g.instanceCount = count; return g;
+}
+
+/** 0..1: how much a lit helmet or rover lamp already floods this spot. A cold glow on the ground drowns in it. */
+const Lp = new THREE.Vector3(), Ld = new THREE.Vector3(), Rp = new THREE.Vector3(); let lampOn = 0, lights2 = 0, Ry = 0;
+export function aimLamps(G) {
+  const P = G.player, e = P?.lampLight, R = G.rover; lampOn = P?.lamps && e?.target ? 1 : 0; lights2 = R?.headlights && R.pos ? 1 : 0;
+  if (lampOn) { Lp.setFromMatrixPosition(e.matrixWorld); Ld.setFromMatrixPosition(e.target.matrixWorld).sub(Lp).normalize(); } if (lights2) { Rp.copy(R.pos); Ry = R.yaw; }
+}
+export function lampLit(x, y, z) {
+  let k = 0;
+  if (lampOn) { const dx = x - Lp.x, dy = y - Lp.y, dz = z - Lp.z, d = Math.hypot(dx, dy, dz) || 1; k = sst(.872, .96, (dx * Ld.x + dy * Ld.y + dz * Ld.z) / d) * (1 - sst(9, 30, d)); }
+  if (lights2) { const dx = x - Rp.x, dz = z - Rp.z, d = Math.hypot(dx, dz) || 1; k = Math.max(k, sst(.82, .93, (dx * Math.sin(Ry) + dz * Math.cos(Ry)) / d) * (1 - sst(18, 45, d))); }
+  return k;
 }
