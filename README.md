@@ -1,6 +1,17 @@
 # Solitary
 
-Third-person Mars survival game that runs in the browser, built with three.js. You are a lone station caretaker in Jezero Crater: repair, explore, drive a rover, grow food and raise the incoming ship.
+Third-person Mars survival game that runs in the browser, built with three.js.
+
+You are Tess. Seventy two sols ago the last ship off Mars could lift three people and there were four of you. Five more are on their way, something has just blown up in the sky, and the radio is dead. Get the station talking again before they fly past. Also, something under the ground has started knocking.
+
+## Out there
+
+- **Listener** (`Q`): fire it, stand still, and hear what answers. New signals show up on the map until you go and look.
+- **Jet pack**: waiting at the launch site your crew left from. Hold `Space` in the air.
+- **Six living things** to find and record in your field notes (`N`). Some only come out at night, and most of them do not like lamps or running.
+- **The old rover**: still out there. It needs two battery cells and a friend.
+
+`L` lamps, `F` wrist computer, `M` map, `R` rover, `H` for every other control.
 
 ## Run locally
 

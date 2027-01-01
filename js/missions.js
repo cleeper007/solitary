@@ -405,6 +405,7 @@ export async function createMissions(G) {
     if (d.id === 'heron' && d.part === 'cell' && !f.heronCell) { flag('heronCell'); st().batteryCap += 12; st().battery += 12; say('heroncell', .5); toast('Twelve more kilowatt hours in the station bank.'); }
     if (d.id === 'splinter') { flag('splinter'); page('splinter'); } check(); });
   G.events.on('hollow', d => {
+    if (d.phase === 'enter') G.player?.setLamps?.(true); // nobody climbs down a hole in the dark
     if (!S().running) return; if (d.phase === 'enter') { if (!F().hollowSeen) say('hollow', 2); flag('hollowSeen'); G.audio?.music?.(F().answered ? 'wonder' : 'hollow'); }
     if (d.phase === 'exit') { G.audio?.music?.(null); if (F().answered && !F().brine) { F().brine = 1; st().water = Math.min(st().waterCap, st().water + 16); emit('haul', { title: 'Clean brine from the Hollow', items: { water: 16 } }); } }
     if (d.phase === 'answered' && !F().answered) { flag('answered'); page('below'); say('hello', 4); } check(); });
