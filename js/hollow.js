@@ -52,7 +52,7 @@ export async function createHollow(G) {
   const own = new Set();
   function bring() { // player below ground: collisions, floor and quiet outside services
     if (H.active) return; ensure(); for (const o of cave.children) if (o !== P.object) own.add(o); H.active = true; cave.add(P.object); G.groundOverride = height;
-    swap(G.rocks, 'collide', p => p.y < DEEP ? collide(p) : false); swap(G.terrain, 'addTrack', () => {}); swap(G.terrain, 'surface', () => 'bedrock'); swap(G.fx, 'render', () => {}); swap(G.fx, 'burst', () => {});
+    swap(G.rocks, 'collide', p => p.y < DEEP && Math.abs(p.x - 725) < 60 && Math.abs(p.z - 492) < 55 ? collide(p) : false); swap(G.terrain, 'addTrack', () => {}); swap(G.terrain, 'surface', () => 'bedrock'); swap(G.fx, 'render', () => {}); swap(G.fx, 'burst', () => {});
     G.audio?.loop?.('hollow_air', true, { vol: .8 }); G.audio?.loop?.('drip', true, { vol: .6 }); G.audio?.music?.('hollow');
   }
   function release() {
@@ -101,7 +101,7 @@ export async function createHollow(G) {
   const KNOCK = { 0: .16, 1: .78 }, GAP = .42;
   function begin() {
     if (!H.active || H.contact) return; const again = !!flags().answered || told.answered; knockFx(0, true); if (again) { greetNow(true); return; }
-    H.contact = { state: 'hello', t: 0, round: 0, miss: 0, slow: 1, call: null, i: -1, got: [], down: -1, arm: false, walk: 0, hint: 0 }; P.stop?.(); mood.want = 1; { const x = STONE.x + SIDE.x * 1.12 - INTO.x * .5, z = STONE.z + SIDE.z * 1.12 - INTO.z * .5; P.teleport(x, height(x, z), z, Math.atan2(STONE.x - x, STONE.z - z)); } // the cut to the wide shot hides the half step C.enabled = false;
+    H.contact = { state: 'hello', t: 0, round: 0, miss: 0, slow: 1, call: null, i: -1, got: [], down: -1, arm: false, walk: 0, hint: 0 }; P.stop?.(); mood.want = 1; { const x = STONE.x + SIDE.x * 1.12 - INTO.x * .5, z = STONE.z + SIDE.z * 1.12 - INTO.z * .5; P.teleport(x, height(x, z), z, Math.atan2(STONE.x - x, STONE.z - z)); } /* the cut to the wide shot hides the half step */ C.enabled = false;
     const s = (i, d) => [STONE.x + INTO.x * i + SIDE.x * d, 0, STONE.z + INTO.z * i + SIDE.z * d], a = s(-3.7, -1.1), b = s(4, -.7), y = STONE.y; a[1] = y + 2.0; b[1] = y + 2.5; const a2 = s(-3.2, -1.0), b2 = s(5, -.5); a2[1] = y + 1.95; b2[1] = y + 2.9;
     cine([{ t: 0, pos: a, look: b, fov: 60 }, { t: 60, pos: a2, look: b2, fov: 58 }], { loop: false, hand: .6, blendOut: 1.6 }); H.contact.cam = true; if (!told.hello) { told.hello = 1; say('All right. Your turn.', 1.1); }
   }
@@ -133,9 +133,9 @@ export async function createHollow(G) {
   }
   function runFinale(c, dt) {
     const t = c.t, W = U.uWave.value; mood.wantJoy = t < 15 ? 1 : .35; for (let i = 0; i < 5; i++) bud[i].w = bud[i].x = .7 + .3 * Math.sin(t * 5 - i);
-    W.x = t < 5.6 ? lerp(1.05, .8, ss(2, 5.6, t)) : t < 8.6 ? lerp(.72, .42, (t - 5.6) / 3) : lerp(.30, -.2, ss(8.6, 11, t)); W.y = 1.1 * (1 - ss(11, 13, t)); W.z = .05; W.w = .55 * (1 - ss(13, 18, t));
+    W.x = t < 5.6 ? lerp(1.05, .8, ss(2, 5.6, t)) : t < 8.6 ? lerp(.72, .42, (t - 5.6) / 3) : lerp(.30, -.2, ss(8.6, 11, t)); W.y = 1.1 * (1 - ss(11, 13, t)); W.z = .08; W.w = .62 * (1 - ss(13, 18, t));
     if (c.step === 0 && t > 2.4) { c.step = 1; pulse(HEART, 2, 5, 3); play('neigh_0', { pos: HEART }); } if (c.step === 1 && t > 3.6) { c.step = 2; pulse(HEART, 1.8, 7, 2.2); play('neigh_2', { pos: HEART }); } if (c.step === 2 && t > 6) { c.step = 3; for (let i = 0; i < 6; i++) step(734 + i * 2.6, 466.5 + Math.sin(i) * 1.5, .9, i * .16); play('glass', { rate: 1.3, vol: .8 }); } if (c.step === 3 && t > 11.2) { c.step = 4; pulse(HEART, 2, 6, 3.4); play('neigh_happy', { pos: HEART, vol: .7 }); G.player?.play?.('wave', { layer: 'upper' }); }
-    if (c.step === 4 && t > 12.2) { c.step = 5; spot('neighbour', HEART); } if (t > 17) { endContact(); }
+    if (c.step === 4 && t > 12.2) { c.step = 5; spot('neighbour', HEART); } if (t > 17) { C.yaw = Math.atan2(HEART.x - P.pos.x, HEART.z - P.pos.z); C.pitch = -.1; endContact(); }
   }
   function endContact(quick) { const c = H.contact; if (!c) return; H.contact = null; P.faceYaw = null; P.reach?.(null); if (!film) C.enabled = true; cine(null, {}); mood.want = 0; U.uWave.value.set(2, 0, .05, 0); if (bud) for (const b of bud) b.set(0, .2, 0, 0); if (c.state === 'finale') { mood.wantJoy = .25; spot('neighbour', HEART); emit('hollow', { phase: 'answered' }); } }
   function greetNow(loud) { greet = 1; greetT = U.uTime.value; pulse(HEART, loud ? 1.5 : 1, 8, 2); flash = .9; play(loud ? 'neigh_happy' : 'neigh_1', { pos: HEART, vol: .8 }); mood.joy = Math.max(mood.joy, .6); }
@@ -160,15 +160,16 @@ export async function createHollow(G) {
     open() { if (hole.group.visible) return; opened = true; hole.open(); lid.off = false; play('collapse', { pos: top, vol: 1 }); emit('hollow', { phase: 'open' }); },
     canAnswer: () => H.active && !film && (H.contact ? H.contact.state !== 'finale' : P.pos.distanceTo(knockIt.pos) < 3.2),
     async warm() { if (flags().holeOpen || P.pos.y < DEEP) { ensure(); precompile(); } },
-    get drifters() { return drifters; }, get mood() { return mood; },
+    mood,
   });
+  Object.defineProperty(H, 'drifters', { get: () => drifters }); // not built yet at this point
 
   /* ---------------------------------------------------------------- frame */
   const tmp = new V3(), dayC = new THREE.Color(), col = new THREE.Color(), TEAL = new THREE.Color(.10, .80, .60), BLUE = new THREE.Color(.14, .48, .72), GOLD = new THREE.Color(1, .62, .30); let wallT = 0;
   H.update = dt => {
     if ((sync -= dt) <= 0) { sync = .5; if (!film) syncFlags(); const p = P.pos, d = Math.hypot(p.x - top.x, p.z - top.z); if (!H.built && G.started !== false && (flags().holeOpen || opened) && d < 250) wallT = 1; }
     if (wallT && !H.built) prepare(G.hidden ? 50 : 4); hole.update(dt);
-    if (film) runFilm(dt); else { const deep = P.pos.y < DEEP; if (deep !== H.active && (G.started !== false || !deep)) silent(deep); else if (!H.active && !lid.off && !hole.playing && G.started && P.enabled && !P.seated && P.pos.y < top.y + 1 && Math.hypot(P.pos.x - top.x, P.pos.z - top.z) < HOLE.r * .6) enter(); } // jumped in
+    if (film) runFilm(dt); else { const away = H.active && (Math.abs(P.pos.x - 725) > 60 || Math.abs(P.pos.z - 492) > 55); if (away) P.pos.y = G.terrain.height(P.pos.x, P.pos.z); /* sent elsewhere by something that only knew x and z */ const deep = P.pos.y < DEEP; if (H.active && G.started === false) release(); else if (deep !== H.active && (G.started !== false || !deep)) silent(deep); else if (!H.active && !lid.off && !hole.playing && G.started && P.enabled && !P.seated && P.pos.y < top.y + 1 && Math.hypot(P.pos.x - top.x, P.pos.z - top.z) < HOLE.r * .6) enter(); } // jumped in
     const camY = G.fixedCam ? G.fixedCam[1] : G.camera.position.y; if (H.built) setView(camY < DEEP); if (!H.active && !view) return;
     if (P.object.parent !== cave && H.active && !P.seated) cave.add(P.object);
     const atm = G.env?.fogUniforms?.uAtm?.value; if (atm && view) { atm[3] = 0; atm[36] = 0; } // no Martian haze down here
