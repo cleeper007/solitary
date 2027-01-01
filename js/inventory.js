@@ -8,6 +8,7 @@ export const ITEMS = {
   bottle:  { name: 'Air bottle', mass: 5, kind: 'use', use: 'Swap the bottle', note: 'Puts 45% back in the suit tank. Clip it on before you need it.' },
   ration:  { name: 'Meal tube', mass: 0.6, kind: 'use', use: 'Eat', note: 'Squeezes through the helmet port. Flavour is printed on the side as a legal formality.' },
   heater:  { name: 'Heat pack', mass: 1, kind: 'use', use: 'Crack it open', note: 'Iron powder and its own oxidiser. Forty minutes of July.' },
+  chocolate: { name: 'Ruiz\'s chocolate', mass: 0.1, kind: 'use', use: 'Eat it. All of it', note: 'Seventy percent, slightly bloomed, flown four hundred million kilometres. Do not be noble.' },
   // materials
   alloy:   { name: 'Aluminium offcuts', mass: 2, kind: 'part', note: 'Formerly several things.' },
   polymer: { name: 'Polymer sheet', mass: 1, kind: 'part', note: 'Flexible to minus ninety. Which is why the walls are made of it.' },
@@ -28,7 +29,9 @@ export const ITEMS = {
   scoop:   { name: 'Sample scoop', mass: 0, kind: 'tool', note: 'A shovel with a grant.' },
   brush:   { name: 'Soft brush', mass: 0, kind: 'tool', note: 'For panels. Also for dignity, on the way back in.' },
   welder:  { name: 'Friction welder', mass: 0, kind: 'tool', note: 'Joins aluminium without melting it.' },
-  drill:   { name: 'Core drill', mass: 0, kind: 'tool', note: 'Doubles the clay you can lift in one go.' },
+  drill:   { name: 'Core drill', mass: 0, kind: 'tool', note: 'Twice the clay for each dig.' },
+  listener: { name: 'Listener', mass: 0, kind: 'tool', note: 'Boot plate, geophone, one button. Press Q and stand still. Things that are not rock answer.' },
+  jet:     { name: 'Thruster pack', mass: 0, kind: 'tool', note: 'Cold gas, four nozzles. Jump, then hold. Ruiz left it to you.' },
   frame:   { name: 'Load frame', mass: 0, kind: 'tool', note: 'Hip belt and struts. Another thirty kilos in the pack.' },
 };
 
@@ -39,7 +42,7 @@ export const RECIPES = [
   { id: 'bottle',  makes: { bottle: 1 },  needs: { alloy: 1, polymer: 1 }, station: { o2: 0.25 }, time: 3, why: 'Extends a walk by almost half a tank.' },
   { id: 'heater',  makes: { heater: 2 },  needs: { alloy: 1 }, time: 2, why: 'Warmth when the suit battery has quit.' },
   { id: 'frame',   makes: { frame: 1 },   needs: { alloy: 3, cable: 1 }, time: 4, once: true, why: 'Carry thirty more kilos.' },
-  { id: 'drill',   makes: { drill: 1 },   needs: { alloy: 2, cell: 1 }, time: 4, once: true, why: 'Two bags of clay for each dig.' },
+  { id: 'drill',   makes: { drill: 1 },   needs: { alloy: 2, cell: 1 }, time: 4, once: true, why: 'Twice the clay for each dig.' },
   { id: 'cellpack', effect: 'battery', label: 'Battery extension', needs: { cell: 3, cable: 1 }, time: 4, once: true, why: 'Twelve more kilowatt hours in the station bank.' },
   { id: 'bunks',   effect: 'bunks', label: 'Five bunks', needs: { polymer: 3, alloy: 2 }, time: 5, once: true, story: true, why: 'Five people are coming a very long way to not sleep on the floor.' },
   { id: 'mast',    makes: { mast: 1 },    needs: { alloy: 3 }, time: 4, once: true, story: true, why: 'Something for the dish to stand on.' },
@@ -52,7 +55,7 @@ export async function createInventory(G) {
   const inv = {
     ITEMS, RECIPES,
     pack: {}, store: {}, bed: {}, tools: { scoop: 1, brush: 1, welder: 1 }, made: {},
-    get capacity() { return this.tools.frame ? 90 : 60; },
+    get capacity() { return this.tools.frame ? 105 : 75; },
     mass(b = this.pack) { let m = 0; for (const k in b) m += ITEMS[k].mass * b[k]; return m; },
     bedCapacity: 200,
     // rover within reach of the player (loading) or of the station (its bed counts as store)

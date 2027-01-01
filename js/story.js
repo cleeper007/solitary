@@ -25,6 +25,7 @@ export const LOG = {
   noburn: ['Sol 224', 'I told them to go home. It was the honest answer and I will be having an argument with it for twenty six months. They are sending a pod.'],
   landing: ['Sol 226', 'Tidied the station. Swept the airlock. It is an airlock on Mars, it has never once been swept. Wind is picking up.'],
   end: ['Sol 226, evening', 'Station pressure is normal. Crew: six.'],
+  end2: ['Sol 226, evening', 'Station pressure is normal. Crew: six. Neighbours: one, or several thousand. It has not said.'],
 };
 
 // spoken captions. key -> text
@@ -41,6 +42,21 @@ export const SAY = {
   oxy: 'Fans, heater, stack at eight hundred degrees. Go on, then.',
   oxyok: 'Oxygen. Ninety grams an hour of it.',
   clay1: 'Pale, soft, layered. That is the good mud.',
+  knock0: 'That was not the pipes.',
+  listener: 'The first crew used this to look for ice. Boot plate, geophone, one button. Q. You fire it and you stand still.',
+  answered: 'Something out there is not rock. East. Closer is higher. Fire it again as I go.',
+  thread1: 'Water first. Then panic. Water, then panic.',
+  knockback: 'That was not an echo. An echo does not take a turn.',
+  holed: 'The floor of the bowl just fell in. Right. That is an invitation or a warning.',
+  below0: 'They are coming. Fine. Before they get here, I would like to know who already lives here.',
+  hollow: 'Plus four degrees. Plus four. There is air down here you could nearly lean on.',
+  hello: 'Hello. Yes. Hello. I am Tess. I live upstairs.',
+  allsix: 'Six. Six living things, on a dead planet. Somebody owes me a much bigger notebook.',
+  jet: 'Cold gas, four nozzles. Jump, then hold. Ruiz used to say it was for emergencies. He did not say whose.',
+  heroncell: 'Fuel cell. She will not need it. The station will.',
+  heronsite: 'Hello, old girl. What is left of you.',
+  grandad: 'Morning, Grandad.',
+  choc: 'I am not being noble about the chocolate.',
   clay3: 'Sixty kilos of clay. It weighs twenty three here, and complains like sixty when I turn.',
   oven: 'Three hours at three hundred and fifty. Like a very bad roast.',
   ovendone: 'Oven is finished. That is real water in the tank.',
@@ -49,7 +65,7 @@ export const SAY = {
   mule: 'Morning, Mule.',
   pod0: 'Food, water, cable. Whoever packed this folded the parachute tag into a heart.',
   pod1: 'Folding dish and a spare transmitter board. Oh, you beautiful box.',
-  pod2: 'Lamps, cells, two air bottles. That is all three.',
+  pod2: 'Lamps, cells, two air bottles. Somebody packed for a party.',
   amp: 'Got it. Thank you. Truly. Rest now.',
   relay: 'Sixteen kilos. It looks like a crab that went to university.',
   ampq: 'There are three cells left in the battery box. I could use three cells.',
@@ -181,6 +197,15 @@ export const RADIO = {
     bread: [{ them: 'Brandt bakes on Sundays. It is flat, and until Sol 226 it also floats. I will put your name on it.' }],
     hatch: [{ them: 'Copy. The hatch is free.' }],
   },
+  below: {
+    who: 'Wayfarer',
+    lines: [
+      { them: 'Cairn, Wayfarer, go ahead. You sound odd. Is that good odd or hull breach odd?' },
+      { ask: [['tell', 'There is something alive under Little Bowl. I have met it.'], ['keep', 'Just checking the line. All quiet here.']] },
+    ],
+    tell: [{ them: 'Say again?' }, { us: ['It knocks. I knock back. It is very polite.', 'I have six species in a notebook and one of them counts to five.'] }, { them: 'Tess, this is Haddad. I have put everyone else out of the room. Start at the beginning and do not leave out a single thing.' }, { sys: 'You talk until the relay sets.' }, { them: 'We will come in on the far side of the pad, away from the bowl. Nobody digs. Nobody so much as stamps. You will introduce us.' }],
+    keep: [{ them: 'All quiet. Copy that. You would tell me if it was not.' }, { us: ['I will tell you in person.'] }, { them: 'That is a very strange sentence and I am going to let you have it. Wayfarer out.' }],
+  },
   burn: {
     who: 'Wayfarer',
     lines: [
@@ -224,6 +249,10 @@ export const COLOUR = { // extra ending lines, picked from what the player did
   orange: 'Soto puts an orange in her glove. It is the brightest thing in the crater.',
   bread: 'The bread is flat and slightly square. Nobody says a word until she has finished it.',
   core: 'Dr Haddad is handed a rock and goes completely silent.',
+  told: 'Before she has her helmet off, Haddad asks, very quietly, which way is downstairs.',
+  kept: 'After supper she tells them there is somebody they should meet. They will have to turn their lamps off.',
+  neighbour: 'That night there are three knocks through the floor. She gets out of bed and knocks back.',
+  grandad: 'An old rover rolls up to the foot of the ladder and counts them as they come down.',
   sounder: 'Someone asks what the cable on the rim of Little Bowl is for. She tells them to stand still and put a hand on the ground.',
 };
 export const POOL = [ // morning lines for sols without their own entry
@@ -232,4 +261,18 @@ export const POOL = [ // morning lines for sols without their own entry
   'Frost on the airlock window, gone by the time I found the camera. It went straight from ice to nothing. Efficient.',
   'Did the sums on water again. They came out the same. I do not know what I expected.',
   'Breakfast was labelled "paella". I respect the ambition.',
+];
+export const POOL_KNOCK = [ // once she knows she is not the only one awake
+  'Three knocks at ten past three. I have stopped telling myself it is the pipes.',
+  'I knocked on the floor with a spanner before bed. Nothing. Then, about when I had stopped listening, something.',
+  'It never knocks when the oxygenator is running. I think it is being considerate.',
+  'I keep the listener by the bunk now. It is not superstition. It is equipment.',
+  'Dreamed about the lake. Woke up with a hand flat on the floor.',
+];
+export const POOL_AFTER = [
+  'Two knocks at six. Two back. I have started setting the day by it.',
+  'Tried it on a five. It gave me a six. Show off.',
+  'The station is exactly as small as it was. It does not feel like it.',
+  'Said good morning to the floor. The floor said good morning.',
+  'Slept straight through. First time since Sol 140.',
 ];

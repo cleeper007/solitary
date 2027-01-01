@@ -14,7 +14,7 @@ export const RATE = {
   o2: { rest: 6.5, walk: 9.5, lope: 12.5, sprint: 21 }, leak: 32,
   powerDay: 4.5, powerCold: 8.5, lamp: 2.5,
   energy: 2.6, water: 3.0, rest: 3.4,
-  panelKW: 1.0,
+  panelKW: 1.15,
   load: { base: 0.3, heat: 0.5, oxygenator: 0.9, greenhouse: 0.4, oven: 2.0 },
   o2make: 0.09, breathe: 0.035, tank: 0.5, waterPer100: 2.6, waterPlant: 0.12,
   ovenHours: 3, litresPerBag: 2,
@@ -122,7 +122,8 @@ export async function createSurvival(G) {
         s.o2 += got; st.o2 = Math.max(0, st.o2 - got / 100 * R.tank - R.breathe * h * (S.difficulty === 'brutal' ? 1.2 : 1));
       } else if (seated && S.roverAir > 0) {
         const got = Math.min(100 - s.o2, 60 * h); s.o2 += got; S.roverAir = Math.max(0, S.roverAir - got - rate * h * 0.7);
-      } else s.o2 = Math.max(S.tutorialFloor, s.o2 - rate * h);
+      } else if (G.hollow?.active) s.o2 = Math.min(100, s.o2 + 90 * h); // the brine down there gives off oxygen and the suit will take it
+      else s.o2 = Math.max(S.tutorialFloor, s.o2 - rate * h);
       if (s.o2 < S.stats.lowestO2 && !S.tutorialFloor) S.stats.lowestO2 = s.o2;
 
       // suit power and warmth
@@ -143,7 +144,7 @@ export async function createSurvival(G) {
       if (inside && st.water > 0 && s.water < 99) { const got = Math.min(100 - s.water, 300 * h, st.water / R.waterPer100 * 100); s.water += got; st.water = Math.max(0, st.water - got / 100 * R.waterPer100); }
       if (asleep) s.rest = Math.min(100, s.rest + (cabinWarm && st.pressure > 10 ? 13 : 8) * h);
       else s.rest = Math.max(0, s.rest - R.rest * k * h * (s.rest < 25 ? 0.6 : 1));
-      if ((G.env?.dust ?? 0) > 0.6 && !inside && !seated) s.integrity = Math.max(20, s.integrity - 5 * k * h);
+      if ((G.env?.dust ?? 0) > 0.6 && !inside && !seated && !G.hollow?.active) s.integrity = Math.max(20, s.integrity - 5 * k * h);
 
       // condition: the only thing that kills
       let dmg = 0, cause = null;
@@ -223,6 +224,7 @@ export async function createSurvival(G) {
       if (id === 'patch') { s.integrity = Math.min(100, s.integrity + 60); G.audio?.play?.('patch'); }
       if (id === 'bottle') { s.o2 = Math.min(100, s.o2 + 45); G.audio?.play?.('valve'); }
       if (id === 'ration') { s.energy = Math.min(100, s.energy + 55); S.stats.meals++; G.audio?.play?.('eat'); }
+      if (id === 'chocolate') { s.energy = Math.min(100, s.energy + 35); s.rest = Math.min(100, s.rest + 30); s.condition = Math.min(100, s.condition + 20); G.audio?.play?.('eat'); }
       if (id === 'heater') { s.warmth = Math.min(100, s.warmth + 55); G.audio?.play?.('suit_creak'); }
     },
     hurt(amount, cause, { tear = 0 } = {}) {
@@ -242,7 +244,7 @@ export async function createSurvival(G) {
     // ---------------------------------------------------------------- warnings
     warn(id, text, level = 1, force = false) { if (flags[id] && !force) return; flags[id] = 1; emit('warn', { id, text, level }); },
     warnings() {
-      const s = S.s, st = S.st, out = !S.indoors && !S.seated;
+      const s = S.s, st = S.st, out = !S.indoors && !S.seated && !G.hollow?.active;
       const w = (id, on, off, text, lvl) => { if (on) S.warn(id, text, lvl); else if (off) flags[id] = 0; };
       if (!S.tutorialFloor) {
         const min = Math.max(1, Math.round(S.returnMark / Math.max(1, S.o2Rate) * 50 / 60));
@@ -348,7 +350,7 @@ export async function createSurvival(G) {
       S.seated = !!(G.rover && (G.rover.driving || G.rover.occupied || G.player?.seated));
       S.indoors = !!(p && !S.seated && (G.world?.roomAt ? G.world.roomAt(p) : indoorsAt(p.x, p.z)));
       if (S.indoors !== wasIn) { if (wasIn !== null || S.indoors) { emit('indoors', S.indoors); if (S.indoors) G.inventory?.stow?.(); } wasIn = S.indoors; }
-      S.temp = temperature(G.time.hour, G.env?.dust ?? 0); S.stats.coldest = Math.min(S.stats.coldest, S.indoors ? 0 : S.temp);
+      S.temp = G.hollow?.active ? 4 : temperature(G.time.hour, G.env?.dust ?? 0); S.stats.coldest = Math.min(S.stats.coldest, S.indoors ? 0 : S.temp);
       const v = S.seated ? 0 : G.player?.speed ?? 0; S.stats.walked += v * dt; if (S.seated) S.stats.driven += Math.abs(G.rover.speed ?? 0) * dt;
       const r = G.rover?.pos; if (r && Math.hypot(r.x, r.z) < 45) { S.roverAir = Math.min(240, S.roverAir + 240 * h); }
       S.stormStep(h); S.station(h); S.body(h * S.ease, S.activity()); S.computeReturn(); S.warnings();

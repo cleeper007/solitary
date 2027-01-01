@@ -75,7 +75,7 @@ export function createRadio(G, U, { script = 'contact', fast = false } = {}) {
   }
   let fin = false; G.setpieces?.dishCam?.(script === 'contact');
   const s = { el, esc: () => { if (fin) U.close('radio'); }, key: e => { if (e.code === 'Space' && !fin && !ch.children.length) { for (const r of timers) r.left = 0; return true; } },
-    close() { dead = true; if (G.survival) G.survival.ease = 1; G.setpieces?.dishCam?.(false); if (fin) { if (script === 'contact') M.signal('contact'); else if (script === 'burn') M.signal('burn', chosen); else M.signal('call', chosen); } },
+    close() { dead = true; if (G.survival) G.survival.ease = 1; G.setpieces?.dishCam?.(false); if (fin) { if (script === 'contact') M.signal('contact'); else if (script === 'burn') M.signal('burn', chosen); else if (script === 'below') M.signal('below', chosen); else M.signal('call', chosen); } },
     update(dt) { if (G.survival) G.survival.ease = .15; for (const r of [...timers]) if ((r.left -= dt) <= 0) r.go(); if (fly) { fly.t += dt; const k = clamp(fly.t / fly.dur); pulse.style.opacity = 1; pulse.style.left = `${(fly.dir > 0 ? 1 - k : k) * 100}%`; } } };
   run(); return s;
 }
