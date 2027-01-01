@@ -97,6 +97,11 @@ const MODULES = [
   ['inventory', './inventory.js', 'createInventory', 'Counting supplies'],
   ['survival', './survival.js', 'createSurvival', 'Reading vitals'],
   ['missions', './missions.js', 'createMissions', 'Writing the log'],
+  ['explore', './explore.js', 'createExplore', 'Putting an ear to the ground'],
+  ['sites', './sites.js', 'createSites', 'Walking the perimeter'],
+  ['life', './life.js', 'createLife', 'Checking for company'],
+  ['hollow', './hollow.js', 'createHollow', 'Looking under the floor'],
+  ['companion', './companion.js', 'createCompanion', 'Waking up Grandad'],
   ['ui', './ui.js', 'createUI', 'Fogging the visor'],
   ['post', './post.js', 'createPost', 'Focusing the lens'],
 ];

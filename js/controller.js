@@ -6,6 +6,7 @@ const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const sstep = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const GRAVITY = 3.71;
+const ROOF = { hab: r => 4.62 - .049 * r * r, green: z => .7 + Math.sqrt(Math.max(0, 8.12 - z * z)), shop: z => 3.35 - Math.max(0, Math.abs(z) - 2.25) * 2.5, lock: x => 3.34, tube: z => 3.13 };
 const RADIUS = 0.36, HEIGHT = 1.95, STEP = 0.42;
 
 export async function createController(G) {
@@ -17,7 +18,7 @@ export async function createController(G) {
   // ================================================================ input
   const keys = new Set(), pressed = new Set();
   const uiOpen = () => G.paused || G.ui?.isOpen?.() || C.uiOpen;
-  const EMIT = { KeyF: 'wrist', KeyL: 'lamps', Tab: 'inventory', KeyI: 'inventory', KeyM: 'map', KeyR: 'rover', KeyP: 'photo', Escape: 'pause', KeyH: 'help', KeyJ: 'log', KeyV: 'shoulder', KeyE: 'interact' };
+  const EMIT = { KeyF: 'wrist', KeyL: 'lamps', Tab: 'inventory', KeyI: 'inventory', KeyM: 'map', KeyR: 'rover', KeyP: 'photo', Escape: 'pause', KeyH: 'help', KeyJ: 'log', KeyN: 'notes', KeyQ: 'listen', KeyV: 'shoulder', KeyE: 'interact' };
   const isTyping = e => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '');
   addEventListener('keydown', e => {
     if (isTyping(e)) return; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !uiOpen()) e.preventDefault(); if (e.code === 'Tab') e.preventDefault();
@@ -78,7 +79,7 @@ export async function createController(G) {
     if (lx || ly || rx || ry || gp.buttons.some(x => x.pressed)) input.source = 'pad';
     if (rx || ry) { input.look.x += rx * Math.abs(rx) * 3.1 * dt * C.sensitivity; input.look.y += ry * Math.abs(ry) * 2.1 * dt * C.sensitivity * (C.invertY ? -1 : 1); idleLook = 0; }
     const r = { x: lx, y: -ly, run: b(10) || b(5) || gp.buttons[7]?.value > .3, jump: b(0), jumpHit: hit(0), interact: b(2), crouch: hit(1), aim: gp.buttons[6]?.value > .3 };
-    const M = { 2: 'interact', 3: 'wrist', 12: 'lamps', 8: 'map', 9: 'pause', 4: 'inventory', 13: 'photo', 14: 'shoulder', 15: 'rover' }; for (const i in M) if (hit(+i)) act(M[i]);
+    const M = { 2: 'interact', 11: 'listen', 3: 'wrist', 12: 'lamps', 8: 'map', 9: 'pause', 4: 'inventory', 13: 'photo', 14: 'shoulder', 15: 'rover' }; for (const i in M) if (hit(+i)) act(M[i]);
     padPrev = gp.buttons.map(x => x.pressed); return r;
   }
 
@@ -94,11 +95,35 @@ export async function createController(G) {
     input.run = !!(k('ShiftLeft') || k('ShiftRight') || gp?.run || held.has('run') || (stick.id !== null && Math.hypot(stick.x, stick.y) > .97)); input.walk = !!(k('AltLeft') || k('CapsLock') || held.has('walk'));
     if (pressed.has('Space') || gp?.jumpHit) jumpBuf = .18; input.jumpHeld = !!(k('Space') || gp?.jump || held.has('jump')); input.jump = input.jumpHeld;
     if (pressed.has('KeyC') || gp?.crouch) input.crouch = !input.crouch; input.interact = !!(k('KeyE') || gp?.interact || held.has('interact')); if (gp) input.aim = gp.aim || (drag?.b === 2);
-    if (drive) { x = drive.right || 0; y = drive.forward || 0; input.run = !!drive.run; input.walk = !!drive.walk; if (drive.jump) { jumpBuf = .18; drive.jump = false; } input.interact = !!drive.interact; input.aim = !!drive.aim; input.crouch = !!drive.crouch; }
+    if (drive) { x = drive.right || 0; y = drive.forward || 0; input.run = !!drive.run; input.walk = !!drive.walk; if (drive.jump) { jumpBuf = .18; drive.jump = false; } input.interact = !!drive.interact; input.aim = !!drive.aim; input.crouch = !!drive.crouch; input.jumpHeld = input.jump = !!drive.hold; }
     m.x = x; m.y = y; input.brake = input.jumpHeld ? 1 : 0; pressed.clear();
   }
 
+  // ================================================================ things to stand on from above
+  // Only matters once something can fly: roofs and the tops of solid things hold her up instead of pushing her out sideways.
+  const base = P.groundAt, TOP = { top: true }, roofs = (x, z) => { // the station's outer skin, measured from the model
+    let y = -1e9; const r = Math.hypot(x, z); if (r < 5.0) y = ROOF.hab(r); if (x > 6.2 && x < 18.7 && Math.abs(z) < 3.0) y = Math.max(y, ROOF.green(z)); if (x < -5.7 && x > -12.4 && Math.abs(z) < 2.6) y = Math.max(y, ROOF.shop(z)); if (Math.abs(x) < 1.6 && z > 4 && z < 7.85) y = Math.max(y, ROOF.lock(x)); if (Math.abs(x) > 4 && Math.abs(x) < 6.6 && Math.abs(z) < 1.25) y = Math.max(y, ROOF.tube(z)); return y; };
+  const topAt = (x, z, yRef) => {
+    let y = -1e9; if (Math.abs(x) < 19 && Math.abs(z) < 8 && G.world && !G.hollow?.active) { const r = roofs(x, z); if (r < yRef + 1.1) y = r; }
+    for (const c of G.colliders) { const t = c.type === 'box' ? c.max[1] : c.y1; if (c.off || !(t < 1e6) || t > yRef + .3 || t <= y || (c.station && (t > 2.95 || (c.type === 'obb' && c.y0 < -4)))) continue; if (c.type === 'cyl') { if (c.r < .3 || Math.hypot(x - c.x, z - c.z) > c.r + .1) continue; } else if (c.type === 'obb') { const cs = Math.cos(c.yaw || 0), sn = Math.sin(c.yaw || 0), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * cs - dz * sn) > c.hx + .1 || Math.abs(dx * sn + dz * cs) > c.hz + .1) continue; } else if (x < c.min[0] - .1 || x > c.max[0] + .1 || z < c.min[2] - .1 || z > c.max[2] + .1) continue; y = t; }
+    return y;
+  };
+  P.groundAt = (x, z, yRef = P.pos.y, stepUp = .45, out = null) => {
+    const y = base(x, z, yRef, stepUp, out); if (yRef - y < .5 || yRef > 1e3 || P.indoors) return y; const t = topAt(x, z, yRef); if (t <= y) return y;
+    if (out) { const e = .25, f = (a, b) => { const q = topAt(a, b, yRef); return q > y - .5 ? q : t; }; out.y = t; out.floor = TOP; out.n.set(f(x - e, z) - f(x + e, z), 2 * e, f(x, z - e) - f(x, z + e)).normalize(); } return t;
+  };
+
   // ================================================================ movement
+  // Cold gas jets. Thrust beats gravity by a little going up and by a lot coming down, so a tap hovers and a late puff brakes.
+  const jet = C.jet = { fuel: 1, on: false, burn: 2.5, refill: 4, push: 5.35, brake: 10.4, top: 3.9, k: 0, used: false, spent: false, wait: 0 };
+  function jets(dt, free, wishing) { // airborne only. returns the vertical acceleration
+    const can = free && !P.indoors && !P.seated && !P.crouch && (G.missions?.state?.flags?.jet || jet.test); if (!input.jumpHeld) { jet.spent = false; jet.held = false; }
+    if (jumpBuf > 0 && can && jet.fuel > .02) { jet.held = true; jumpBuf = 0; } else if (input.jumpHeld && P.vel.y < .5) jet.held = true; // a fresh press fires at once; holding on from the jump fires as she stops rising
+    const on = can && input.jumpHeld && jet.held && !jet.spent && jet.fuel > 0; jet.on = on; jet.k = damp(jet.k, on ? 1 : 0, on ? 13 : 20, dt); if (!on) return 0;
+    jet.used = true; jet.fuel = Math.max(0, jet.fuel - dt / jet.burn); if (!jet.fuel) jet.spent = true;
+    const vy = P.vel.y, load = P.load || P.carrying ? .83 : 1, cap = 1 - sstep(jet.top - 1.1, jet.top, vy) * .42;
+    return lerp(jet.push, jet.brake, sstep(-.4, -3.2, -Math.abs(Math.min(0, vy)))) * load * cap * jet.k;
+  }
   const wish = new V3(), n = new V3(0, 1, 0), g = { y: 0, n: new V3(0, 1, 0), floor: null }, tmp = new V3(), tmp2 = new V3(); let jumpWind = -1, fallFrom = 0, slideT = 0, idleLook = 9, stuckT = 0;
   C.jumpSpeed = 2.55; // ~0.88 m apex, 1.4 s hang at 3.71 m/s^2
   function move(dt) {
@@ -120,9 +145,14 @@ export async function createController(G) {
       if (!g.floor && slopeDeg > 36) { const k = sstep(36, 47, slopeDeg), f = GRAVITY * 1.7 * k; vel.x += n.x * n.y * f * dt * 2; vel.z += n.z * n.y * f * dt * 2; const up = -(vel.x * n.x + vel.z * n.z); if (up > 0) { const h = Math.hypot(n.x, n.z) || 1; vel.x += n.x / h * up * k / h * .9; vel.z += n.z / h * up * k / h * .9; } P.sliding = k > .4; if (P.sliding && (slideT += dt) > .12) { slideT = 0; G.fx?.burst?.('dust', P.pos.clone(), { strength: k, scale: .5 }); } }
       coyote = .14; vel.y = 0;
       if (jumpBuf > 0 && free && !P.crouch && jumpWind < 0) { jumpWind = .1; jumpBuf = 0; P.onJump(sp > 1.2); G.events.emit('jump', {}); }
+      jet.on = false; jet.used = false; jet.spent = false; jet.held = false; jet.k = 0; if ((jet.wait -= dt) <= 0) jet.fuel = Math.min(1, jet.fuel + dt / jet.refill);
     } else {
-      vel.y -= GRAVITY * dt * (input.jumpHeld || vel.y < 0 || drive ? 1 : 1.55); // hold for the full float
-      const dxv = tx - vel.x, dzv = tz - vel.z, dl = Math.hypot(dxv, dzv), st = Math.min(dl, 1.3 * mag * dt); if (dl > 1e-5) { vel.x += dxv / dl * st; vel.z += dzv / dl * st; }
+      const up = jets(dt, free); jet.wait = .3;
+      vel.y += (up - GRAVITY * (input.jumpHeld || vel.y < 0 || drive || jet.used ? 1 : 1.55)) * dt; // hold for the full float
+      // under thrust the lean steers; afterwards the speed she built is hers to keep, and steering only bends it
+      const fast = jet.used ? lerp(input.run ? 7.4 : 5.6, 2.6, storm) * (P.load || P.carrying ? .62 : 1) * (P.speedScale ?? 1) : 0, hv = Math.hypot(vel.x, vel.z), goal = jet.on ? Math.max(v, fast * mag) : jet.used ? Math.max(v, hv * (wish.x * vel.x + wish.z * vel.z > 0 ? 1 : .4)) : v;
+      const dxv = wish.x * goal - vel.x, dzv = wish.z * goal - vel.z, dl = Math.hypot(dxv, dzv), st = Math.min(dl, (jet.on ? 3.4 : jet.used ? 1.9 : 1.3) * mag * dt); if (dl > 1e-5) { vel.x += dxv / dl * st; vel.z += dzv / dl * st; }
+      if (jet.used && storm > .02) { const w = G.env.wind; vel.x += w.x * .22 * storm * dt; vel.z += w.z * .22 * storm * dt; }
       coyote -= dt;
     }
     jumpBuf -= dt;
@@ -138,11 +168,14 @@ export async function createController(G) {
         if (dy > .05 && dy / run > 2.2 && !g.floor) { P.pos.x = px; P.pos.z = pz; vel.x *= .3; vel.z *= .3; } // terrain wall
         else if (dy < -.45) { P.grounded = false; fallFrom = P.pos.y; P.onFall(); }
         else { C.stepOff = (C.stepOff || 0) - (g.floor && Math.abs(dy) > .06 ? dy : 0); P.pos.y = gy; }
+      } else if (gy > P.pos.y + .002 && (vel.y > 0 || gy - P.pos.y > .35)) { // flew into the ground: a slope is skimmed, a cliff stops her
+        if (gy - P.pos.y < .3 && g.n.y > .66) P.pos.y = gy; else { P.pos.x = px; P.pos.z = pz; const hl = Math.hypot(g.n.x, g.n.z) || 1, nx = g.n.x / hl, nz_ = g.n.z / hl, d = vel.x * nx + vel.z * nz_; if (d < 0) { vel.x -= nx * d * 1.05; vel.z -= nz_ * d * 1.05; } else { vel.x *= .4; vel.z *= .4; } const g0 = P.groundAt(px, pz, P.pos.y, .25, g); if (P.pos.y < g0) { P.pos.y = g0; if (vel.y < 0) land(-vel.y, mag); } }
       } else if (P.pos.y <= gy && vel.y <= 0) {
-        const impact = -vel.y; P.pos.y = gy; P.grounded = true; vel.y = 0; const hard = P.onLand(impact); C.kick(clamp(impact * .16, .1, 1.2)); if (hard) { vel.x *= .35; vel.z *= .35; } else if (mag < .1) { vel.x *= .72; vel.z *= .72; }
-        G.audio?.play?.('land', { pos: P.pos, vol: clamp(impact / 4, .2, 1) });
+        P.pos.y = gy; land(-vel.y, mag);
       }
     }
+    if (onSkin(P.pos)) { const k = Math.sign(P.pos.z); vel.z = k * Math.max(vel.z * k, 2.4); }
+    if (!P.grounded && G.hollow?.active) { const c = roof(); if (P.pos.y + 2.15 > c) { P.pos.y = Math.max(c - 2.15, P.groundAt(P.pos.x, P.pos.z, P.pos.y, .25)); vel.y = Math.min(vel.y, 0); } }
     // displacement actually achieved drives the animation (no moonwalking against a wall)
     if (dt > 0 && P.grounded) { const ax = (P.pos.x - ox) / dt, az = (P.pos.z - oz) / dt, a = Math.hypot(ax, az), w = Math.hypot(vel.x, vel.z); if (a < w * .8) { vel.x = lerp(vel.x, ax, .5); vel.z = lerp(vel.z, az, .5); } }
     const R = G.playRadius ?? 1950, r = Math.hypot(P.pos.x, P.pos.z); if (r > R) { P.pos.x *= R / r; P.pos.z *= R / r; if (!C._edge) { C._edge = 1; G.events.emit('edge', {}); } } else if (r < R - 20) C._edge = 0;
@@ -154,16 +187,24 @@ export async function createController(G) {
     P.move.speed = sp;
   }
 
+  function land(impact, mag) {
+    const { vel } = P; P.grounded = true; jet.on = false; vel.y = 0; const hard = P.onLand(impact); C.kick(clamp(impact * .16, .1, 1.2)); if (hard) { vel.x *= .35; vel.z *= .35; } else if (mag < .1) { vel.x *= .72; vel.z *= .72; }
+    G.audio?.play?.('land', { pos: P.pos, vol: clamp(impact / 4, .2, 1) });
+  }
+  const UP1 = new V3(0, 1, 0), roof = () => { const y = G.hollow.ceiling?.(P.pos.x, P.pos.z); return Number.isFinite(y) ? y : P.pos.y + 1 + castCam(tmp.copy(P.pos).setY(P.pos.y + 1), UP1, 12) + (P.grounded ? 0 : .2); };
+
+  const onSkin = p => !P.indoors && p.y > .9 && p.x > 6 && p.x < 18.8 && Math.abs(p.z) > 1.9 && Math.abs(p.z) < 3.4; // the steep side of the greenhouse: nothing to stand on, she slides off it
   function collide(p) {
-    const y0 = p.y + STEP, y1 = p.y + HEIGHT; let hit = false;
+    const y0 = p.y + STEP, y1 = p.y + HEIGHT, skin = onSkin(p); let hit = false;
     for (const c of G.colliders) {
-      if (c.off) continue; if (c.type === 'cyl') { if ((c.y1 ?? 1e9) < y0 || (c.y0 ?? -1e9) > y1) continue; const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), r = c.r + RADIUS; if (d < r) { const k = d > 1e-4 ? (r - d) / d : 0; p.x += dx * k; p.z += dz * k; hit = true; } continue; }
+      if (c.off || (skin && c.station && c.type === 'box')) continue; if (c.type === 'cyl') { if ((c.y1 ?? 1e9) < y0 || (c.y0 ?? -1e9) > y1) continue; const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), r = c.r + RADIUS; if (d < r) { const k = d > 1e-4 ? (r - d) / d : 0; p.x += dx * k; p.z += dz * k; hit = true; } continue; }
       let cx, cz, hx, hz, cs = 1, sn = 0; if (c.type === 'obb') { if ((c.y1 ?? 1e9) < y0 || (c.y0 ?? -1e9) > y1) continue; cx = c.x; cz = c.z; hx = c.hx; hz = c.hz; cs = Math.cos(c.yaw || 0); sn = Math.sin(c.yaw || 0); } else { if (c.max[1] < y0 || c.min[1] > y1) continue; cx = (c.min[0] + c.max[0]) / 2; cz = (c.min[2] + c.max[2]) / 2; hx = (c.max[0] - c.min[0]) / 2; hz = (c.max[2] - c.min[2]) / 2; }
       const dx = p.x - cx, dz = p.z - cz; if (Math.abs(dx) > hx + hz + 1 || Math.abs(dz) > hx + hz + 1) continue; let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; const qx = clamp(lx, -hx, hx), qz = clamp(lz, -hz, hz), ex = lx - qx, ez = lz - qz, d2 = ex * ex + ez * ez;
       if (d2 >= RADIUS * RADIUS) continue; hit = true;
       if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (RADIUS - d) / d; lx += ex * k; lz += ez * k; } else { const px = hx - Math.abs(lx), pz = hz - Math.abs(lz); if (px < pz) lx = Math.sign(lx || 1) * (hx + RADIUS); else lz = Math.sign(lz || 1) * (hz + RADIUS); }
       p.x = cx + lx * cs + lz * sn; p.z = cz - lx * sn + lz * cs;
     }
+    const mule = G.rover?.pos; if (mule && !P.seated && Math.abs(p.y - mule.y) < 2.2 && Math.abs(p.x - mule.x) < 3 && Math.abs(p.z - mule.z) < 3) { const fx = Math.sin(G.rover.yaw), fz = Math.cos(G.rover.yaw); for (const o of [0, 1.05, -1.05]) { const dx = p.x - mule.x - fx * o, dz = p.z - mule.z - fz * o, d = Math.hypot(dx, dz), r = .86 + RADIUS; if (d < r) { const k = d > 1e-3 ? (r - d) / d : 0; p.x += k ? dx * k : fz * r; p.z += k ? dz * k : -fx * r; hit = true; } } }
     if (G.rocks?.collide) { if (G.rocks.collide(p, RADIUS)) hit = true; }
     return hit;
   }
@@ -173,7 +214,9 @@ export async function createController(G) {
   const itemPos = it => it.pos?.isVector3 ? it.pos : it.pos?.getWorldPosition ? it.pos.getWorldPosition(tmp2) : tmp2.set(...(Array.isArray(it.pos) ? it.pos : [it.pos.x, it.pos.y, it.pos.z]));
   const enabled = it => { const e = it.enabled; try { return typeof e === 'function' ? !!e() : e !== false; } catch { return false; } };
   const live = (it, k, d) => { const v = it[k]; try { return typeof v === 'function' ? v() : v ?? d; } catch { return d; } };
-  function cancelHold(done) { if (animOn) { const a = animOn; animOn = null; P.reach(null); if (a.stop && (!done || a.loop)) a.stop(); else if (done) P.softAct = P.action; /* a one-shot may finish after the hold; moving interrupts it */  } P.faceYaw = null; prog = 0; }
+  let kept = null, latch = false, chain = { k: '', n: 0, t: 0 }; const kin = id => /\d$/.test(id) ? id.replace(/_?\d+$/, '') : '';
+  // Work is never lost by letting go: it waits a few seconds to be picked up. Long jobs carry on by themselves once started, until she walks off.
+  function cancelHold(done) { latch = false; kept = !done && cur && prog > .04 ? { id: cur.id, p: prog, t: 6 } : done ? null : kept; C.working = false; if (animOn) { const a = animOn; animOn = null; P.reach(null); if (a.stop && (!done || a.loop)) a.stop(); else if (done) P.softAct = P.action; /* a one-shot may finish after the hold; moving interrupts it */  } P.faceYaw = null; prog = 0; }
   function interact(dt) {
     const able = P.enabled && C.enabled && !P.seated && !P.dead && P.grounded && !uiOpen() && !C.photoOn && !C.cineOn && (!P.busy || animOn || P.softAct); let best = null, bs = 1e9;
     if (able) {
@@ -182,23 +225,24 @@ export async function createController(G) {
     }
     if (animOn && cur && (best !== cur)) { if (!G.interactables.includes(cur) || !enabled(cur) || !able) { cancelHold(); } else best = cur; }
     if (best !== cur) { if (animOn) cancelHold(); cur = best; prog = 0; }
+    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null;
     if (!input.interact) need = false;
-    if (cur && input.interact && !need) {
-      const hold = +live(cur, 'hold', 0) || 0, p = itemPos(cur); P.faceYaw = Math.atan2(p.x - P.pos.x, p.z - P.pos.z);
+    if (cur && (input.interact || latch) && !need) {
+      const hold = (+live(cur, 'hold', 0) || 0) * (chain.t > 0 && chain.k && kin(cur.id) === chain.k ? 1 - .12 * Math.min(3, chain.n) : 1), p = itemPos(cur); P.faceYaw = Math.atan2(p.x - P.pos.x, p.z - P.pos.z);
       if (Math.hypot(input.move.x, input.move.y) > .35 && prog > 0) { cancelHold(); need = true; } // moving cancels
       else {
         if (!animOn && hold > .15) { const a = live(cur, 'anim', null) || 'interact'; if (P.clips[a]) { const c = P.clips[a]; const lp = hold > c.dur * 1.25; const o = { full: true, lock: true, loop: c.loop || lp || undefined, onEvent: (nm) => G.events.emit('interactEvent', { id: cur?.id, event: nm, action: a }) }; if (!c.loop && !lp) o.speed = clamp(c.dur / hold, .8, 1.5); const h_ = P.play(a, o); animOn = { ...h_, loop: o.loop }; if (c.x.reach || /interact|wrench/.test(a)) P.reach(p.clone()); } else animOn = { stop() {}, loop: false }; }
-        prog += hold > 0 ? dt / hold : 1;
-        if (prog >= 1) { const it = cur; const inst = hold <= .15 ? live(it, 'anim', null) : null; cancelHold(true); need = true; if (inst && P.clips[inst] && !it.noAutoAnim && !P.busy) P.play(inst); try { it.onUse?.(it); } catch (e) { console.error('[use]', it.id, e); } G.events.emit('use', { id: it.id, item: it }); lastSent = null; }
+        if (!prog && kept?.id === cur.id) { prog = kept.p; kept = null; } prog += hold > 0 ? dt / hold : 1; C.working = true; if (hold > 1.1 && prog * hold > .5 && !latch) latch = true;
+        if (prog >= 1) { const it = cur; const inst = hold <= .15 ? live(it, 'anim', null) : null; cancelHold(true); need = true; { const k = kin(it.id); chain = { k, n: chain.t > 0 && chain.k === k ? chain.n + 1 : 1, t: 22 }; } if (inst && P.clips[inst] && !it.noAutoAnim && !P.busy) P.play(inst); try { it.onUse?.(it); } catch (e) { console.error('[use]', it.id, e); } G.events.emit('use', { id: it.id, item: it }); lastSent = null; }
       }
     } else if (prog > 0 || animOn) cancelHold();
     // prompt: emitted whenever something the UI shows has changed
-    const lab = cur ? live(cur, 'label', '') : null, sig = cur ? `${cur.id}|${lab}|${prog.toFixed(2)}` : null;
-    if (sig !== lastSent) { lastSent = sig; C.prompt = cur ? { item: cur, id: cur.id, label: lab, hold: +live(cur, 'hold', 0) || 0, progress: prog, pos: itemPos(cur).clone() } : null; G.events.emit('prompt', C.prompt); }
+    const lab = cur ? live(cur, 'label', '') : null, sig = cur ? `${cur.id}|${lab}|${prog.toFixed(2)}|${latch}` : null;
+    if (sig !== lastSent) { lastSent = sig; C.prompt = cur ? { item: cur, id: cur.id, label: lab, hold: +live(cur, 'hold', 0) || 0, progress: prog, latched: latch, kept: kept?.id === cur.id ? kept.p : 0, pos: itemPos(cur).clone() } : null; G.events.emit('prompt', C.prompt); }
   }
 
   // ================================================================ camera
-  const piv = new V3(), pivS = new V3(), want = new V3(), dirv = new V3(), right = new V3(), look3 = new V3(), prevPiv = new V3(); let dist = 3.4, fov = 55, tr = 0, kickV = 0, kickX = 0, nT = 0, sx = .42, tight = 0, first = true, runK = 0, carK = 0;
+  const piv = new V3(), pivS = new V3(), want = new V3(), dirv = new V3(), right = new V3(), look3 = new V3(), prevPiv = new V3(); let dist = 3.4, fov = 55, tr = 0, kickV = 0, kickX = 0, nT = 0, sx = .42, tight = 0, first = true, runK = 0, carK = 0, jetK = 0;
   C.kick = k => { kickV -= 1.1 * k * C.shake; tr = Math.min(1, tr + .16 * k * C.shake); }; C.addTrauma = k => { tr = Math.min(1, tr + k * C.shake); };
   const nz = (t, k) => Math.sin(t * 1.07 + k * 1.7) * .5 + Math.sin(t * 1.93 + k * 3.1) * .3 + Math.sin(t * 3.37 + k * 5.3) * .2;
   /** how far along dir (unit) from p the camera can go. Terrain, floors' ceilings and colliders; ray vs inflated primitives */
@@ -212,6 +256,7 @@ export async function createController(G) {
     const S = 9; for (let i = 1; i <= S; i++) { const h = max * i / S; if (h > t + .3) break; const x = p.x + d.x * h, y = p.y + d.y * h, z = p.z + d.z * h, gy = P.groundAt(x, z, P.pos.y, 1.2) + .22; if (y < gy) { const h0 = max * (i - 1) / S, y0 = p.y + d.y * h0 - (P.groundAt(p.x + d.x * h0, p.z + d.z * h0, P.pos.y, 1.2) + .22), y1 = y - gy; t = Math.min(t, h0 + (h - h0) * clamp(y0 / Math.max(1e-4, y0 - y1), 0, 1)); break; } }
     // greenhouse: the membrane is a barrel vault, its box colliders only cover the side walls
     if (P.indoors && p.x > 6.5 && p.x < 18.4 && Math.abs(p.z) < 2.3) { const R = 2.35, oy = p.y - .7, A = d.y * d.y + d.z * d.z, B = oy * d.y + p.z * d.z, K = oy * oy + p.z * p.z - R * R; if (K < 0 && A > 1e-5) t = Math.min(t, (-B + Math.sqrt(B * B - A * K)) / A); }
+    if (G.hollow?.active) t = Math.min(t, G.hollow.castCam(p, d, t)); // cave walls and ceiling
     return Math.max(P.indoors ? .1 : .35, t);
   }
   C.castCam = castCam;
@@ -232,7 +277,7 @@ export async function createController(G) {
     if (first || prevPiv.distanceTo(piv) > 6) { pivS.copy(piv); first = false; C._snap = 1; } else { const kx = lerp(22, 17, runK); pivS.x = damp(pivS.x, piv.x, kx, dt); pivS.z = damp(pivS.z, piv.z, kx, dt); pivS.y = damp(pivS.y, piv.y, P.grounded ? 12 : 7, dt); pivS.x += (piv.x - prevPiv.x) * .55 * Math.exp(-kx * dt); pivS.z += (piv.z - prevPiv.z) * .55 * Math.exp(-kx * dt); }
     prevPiv.copy(piv);
     const cp = Math.cos(C.pitch), sy = Math.sin(C.yaw), cy = Math.cos(C.yaw); dirv.set(-sy * cp, Math.sin(C.pitch), -cy * cp); right.set(-cy, 0, sy);
-    const dWant = (lerp(lerp(3.3, 2.0, tight), 2.45, aim) + runK * .15) * C.zoom, dF = lerp(dWant, (ct?.dist ?? 6.2) * .84 * C.zoom, carK);
+    jetK = damp(jetK, !P.grounded && jet.used ? (jet.on ? 1 : .55) : 0, jet.on ? 2.6 : 1.8, dt); const dWant = (lerp(lerp(3.3, 2.0, tight), 2.45, aim) + runK * .15 + jetK * 1.15) * C.zoom, dF = lerp(dWant, (ct?.dist ?? 6.2) * .84 * C.zoom, carK);
     sx = damp(sx, C.shoulder * lerp(lerp(.46, .36, tight), .5, aim) * (1 - carK) * (1 - .35 * runK), 6, dt);
     // shoulder offset itself must not poke through a wall
     const side = Math.sign(sx) || 1; tmp.copy(right).multiplyScalar(side); const sMax = castCam(pivS, tmp, Math.abs(sx) + .15) - .12; const off = side * Math.min(Math.abs(sx), Math.max(0, sMax));
@@ -243,7 +288,7 @@ export async function createController(G) {
     cam.position.y += kickX * .22; const gy = P.groundAt(cam.position.x, cam.position.z, P.pos.y, 1.2) + .16; if (cam.position.y < gy) cam.position.y = gy;
     look3.copy(want).addScaledVector(dirv, -6); cam.up.set(0, 1, 0); cam.lookAt(look3);
     cam.rotateX(nz(nT * .9, 1) * hh * 1.2 + nz(nT * 17, 4) * shake * .028 + kickX * .02); cam.rotateY(nz(nT * .8, 2) * hh * 1.4 + nz(nT * 15, 5) * shake * .028); cam.rotateZ(nz(nT * .7, 3) * hh + nz(nT * 13, 6) * shake * .02 + clamp(-P.turnRate * .006, -.016, .016) * runK);
-    fov = damp(fov, lerp(lerp(51, 58, tight), 45, aim) + runK * 6 + carK * (2 + 8 * (ct?.speed01 || 0)), 4, dt); setFov(fov + C.fovAdd);
+    fov = damp(fov, lerp(lerp(51, 58, tight), 45, aim) + runK * 6 + jetK * 5 + carK * (2 + 8 * (ct?.speed01 || 0)), 4, dt); setFov(fov + C.fovAdd);
     // fade out the suit when the camera is squeezed against it
     const near = cam.position.distanceTo(tmp.copy(pivS)) ; P.object.visible = !(near < .55 && !P.seated);
   }

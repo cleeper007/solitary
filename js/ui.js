@@ -1,6 +1,7 @@
-// Visor HUD and screen router. Screens live in ui_screens.js, the map in ui_map.js, dish and radio in ui_radio.js.
+// Visor HUD and screen router. Screens live in ui_screens.js, the map in ui_map.js, field notes in ui_notes.js, dish and radio in ui_radio.js.
 import { createScreens } from './ui_screens.js';
 import { createSetpieces } from './setpieces.js';
+import { createNotes } from './ui_notes.js';
 
 /** tiny DOM builder: h('div.cls', {attrs, onclick}, ...children) */
 export function h(sel, props, ...kids) {
@@ -29,27 +30,28 @@ export async function createUI(G) {
   const ns = 'http://www.w3.org/2000/svg';
   const arc = (r, a0 = 4, a1 = 86) => { const p = a => [r * Math.sin(a * Math.PI / 180), 250 - r * Math.cos(a * Math.PI / 180)].map(v => v.toFixed(2)); return `M${p(a0)}A${r} ${r} 0 0 1 ${p(a1)}`; };
   const ARCS = [['o2', 224, 7, 'var(--bone)'], ['power', 208, 4, 'var(--lime)'], ['warmth', 197, 4, 'var(--heat)']];
-  const vit = h('div.vitals'); vit.innerHTML = `<svg viewBox="0 0 250 250" aria-hidden="true">${ARCS.map(([k, r, w, c]) => `<path class="tr" d="${arc(r)}" stroke-width="${w}"/><path class="v" data-k="${k}" d="${arc(r)}" stroke-width="${w}" style="stroke:${c}" pathLength="100"/>`).join('')}<g class="nt"><path d="M0 0" stroke="#dbe35a" stroke-width="2.500"/></g></svg><div class="big num"><b style="font-weight:400"></b><sup>%</sup></div><div class="min num"></div><div class="ph num"></div>`;
+  const vit = h('div.vitals'); vit.innerHTML = `<svg viewBox="0 0 250 250" aria-hidden="true">${ARCS.map(([k, r, w, c]) => `<path class="tr" d="${arc(r)}" stroke-width="${w}"/><path class="v" data-k="${k}" d="${arc(r)}" stroke-width="${w}" style="stroke:${c}" pathLength="100"/>`).join('')}<g class="jet"><path class="tr" d="${arc(244, 50, 86)}" stroke-width="4"/><path class="v" data-k="jet" d="${arc(244, 50, 86)}" stroke-width="4" style="stroke:var(--teal)" pathLength="100"/></g><g class="nt"><path d="M0 0"stroke="#dbe35a" stroke-width="2.500"/></g></svg><div class="big num"><b style="font-weight:400"></b><sup>%</sup></div><div class="min num"></div><div class="ph num"></div>`;
   const vArc = Object.fromEntries([...vit.querySelectorAll('.v')].map(e => [e.dataset.k, e])), notch = vit.querySelector('.nt');
   const big = vit.querySelector('.big b'), mins = vit.querySelector('.min'), ph = vit.querySelector('.ph');
   ph.innerHTML = '<span><i style="background:var(--lime)"></i><b style="font-weight:400"></b></span><span><i style="background:var(--heat)"></i><b style="font-weight:400"></b></span>';
   const [pwT, whT] = ph.querySelectorAll('b');
   const keyRing = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle class="r" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="0 100"/></svg><span></span>';
   const el = {
-    compass: h('canvas.compass'), goal: h('div.goal', { role: 'status' }), vit, low: h('div.alsolow'), clock: h('div.clock.num'), drive: h('div.drive.num', { hidden: true }),
+    compass: h('canvas.compass'), goal: h('div.goal', { role: 'status' }), lead: h('div.lead'), ear: h('div.ear.gone', { role: 'status' }), hint: h('div.hint.gone', { role: 'status' }), vit, low: h('div.alsolow'), clock: h('div.clock.num'), drive: h('div.drive.num', { hidden: true }),
     warn: h('div.warn.gone', { role: 'alert' }), caption: h('div.caption.gone', { 'aria-live': 'polite' }), toasts: h('div.toasts', { 'aria-live': 'polite' }),
     prompt: h('div.prompt.gone', h('div.key', { html: keyRing }), h('span.pt', h('b'), h('small', 'Hold'))), mark: h('div.mark.gone', { html: '<div><svg viewBox="0 0 22 22"><path d="M11 2l7 9-7 9-7-9z" fill="none" stroke="#dbe35a" stroke-width="2.200"/><circle cx="11" cy="11" r="2" fill="#dbe35a"/></svg><span class="num"></span></div>' }),
   };
   const touch = h('div.pads');
-  const hud = h('div.hud.off', el.compass, el.goal, el.mark, el.vit, el.low, el.clock, el.drive, el.toasts, el.warn, el.caption, el.prompt, touch);
+  const hud = h('div.hud.off', el.compass, h('div.brief', el.ear, el.goal, el.lead, el.hint), el.mark, el.vit, el.low, el.clock, el.drive, el.toasts, el.warn, el.caption, el.prompt, touch);
   root.append(hud);
   const ring = el.prompt.querySelector('.r'), keyT = el.prompt.querySelector('.key span'), pText = el.prompt.querySelector('.pt b'), pHint = el.prompt.querySelector('.pt small'), markT = el.mark.querySelector('span');
 
   // ================================================================ touch controls
-  const T = {}, tb = (cls, label, on, off) => { const b = h('button.' + cls, { 'aria-label': label, html: { jump: 'Jump', run: 'Run', use: 'Hold', lamp: 'Lamp', menu: '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h16M5 13h16M5 18h16"/></svg>' }[cls] }); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch { /* fine */ } on(b); }); for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => off?.(b)); touch.append(b); return T[cls] = b; };
+  const T = {}, tb = (cls, label, on, off) => { const b = h('button.' + cls, { 'aria-label': label, html: { jump: 'Jump', run: 'Run', use: 'Hold', lamp: 'Lamp', listen: 'Listen', menu: '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h16M5 13h16M5 18h16"/></svg>' }[cls] }); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch { /* fine */ } on(b); }); for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => off?.(b)); touch.append(b); return T[cls] = b; };
   tb('use', 'Use', () => G.controller?.hold?.('interact', true), () => G.controller?.hold?.('interact', false)); T.use.hidden = true;
   tb('jump', 'Jump', () => { G.controller?.press?.('jump'); G.controller?.hold?.('jump', true); }, () => G.controller?.hold?.('jump', false));
   let run = false; tb('run', 'Run', b => { run = !run; b.classList.toggle('on', run); G.controller?.hold?.('run', run); });
+  tb('listen', 'Listen to the ground', b => { G.controller?.press?.('listen'); b.classList.add('on'); }, b => b.classList.remove('on')); T.listen.hidden = true;
   tb('lamp', 'Lamp', () => G.controller?.press?.('lamps')); tb('menu', 'Wrist computer', () => U.open('wrist'));
   const stick = h('div.stick', { hidden: true }, h('i')); touch.append(stick);
   const setTouch = v => document.body.classList.toggle('touch', v);
@@ -57,6 +59,7 @@ export async function createUI(G) {
   addEventListener('touchstart', () => setTouch(true), { passive: true, once: true });
 
   // ================================================================ screens
+  U.notes = createNotes(G, U);
   const PAUSE = new Set(['title', 'wrist', 'bench', 'sleep', 'pause', 'settings', 'controls', 'card', 'death', 'ending', 'new']);
   const screens = createScreens(G, U);
   const live = new Map(); // name -> {el, update, close, esc}
@@ -92,7 +95,7 @@ export async function createUI(G) {
   const on = (n, f) => G.events.on(n, f);
   on('key:pause', () => { if (G.setpieces?.busy) return G.setpieces.skip?.(); if (playing() && !G.controller?.photoOn) U.open('pause'); });
   on('pointerunlock', () => { if (playing() && !G.controller?.photoOn && document.hasFocus()) setTimeout(() => { if (playing() && !document.pointerLockElement) U.open('pause'); }, 60); });
-  for (const [k, tab] of [['wrist', 'tasks'], ['inventory', 'pack'], ['map', 'map'], ['log', 'log']]) on('key:' + k, () => { if (playing() && !G.controller?.photoOn) U.open('wrist', { tab }); });
+  for (const [k, tab] of [['wrist', 'tasks'], ['inventory', 'pack'], ['map', 'map'], ['log', 'log'], ['notes', 'notes']]) on('key:' + k, () => { if (playing() && !G.controller?.photoOn) U.open('wrist', { tab }); });
   on('key:help', () => { if (playing()) U.open('controls'); });
   on('key:rover', () => { if (G.rover?.driving && playing()) G.rover.exit?.(); });
   on('photo', v => { v ? U.photo() : U.photoOff?.(); });
@@ -101,7 +104,7 @@ export async function createUI(G) {
   // ================================================================ events from the game
   const capQ = []; let cap = null, capT = 0;
   on('caption', c => { if (!set.subtitles || capQ.some(q => q.text === c.text)) return; capQ.push({ text: c.text, d: c.dur ?? Math.max(2.8, c.text.split(' ').length * .36), delay: c.delay ?? 0 }); });
-  on('missionsReset', () => { capQ.length = 0; cap = null; el.caption.classList.add('gone'); goalT = 0; lastGoal = ''; });
+  on('missionsReset', () => { earT = 0; el.ear.classList.add('gone'); el.hint.classList.add('gone'); cardE?.remove(); cardE = null; hud.classList.remove('spec'); lastLead = ''; capQ.length = 0; cap = null; el.caption.classList.add('gone'); goalT = 0; lastGoal = ''; });
   let warnT = 0; on('warn', w => { el.warn.textContent = w.text; el.warn.dataset.l = w.level; el.warn.classList.remove('gone'); warnT = 3 + w.level * 1.3; sfx(w.level > 2 ? 'alarm' : w.level > 1 ? 'alarm_low' : 'notify'); });
   const toast = (...k) => { const d = h('div', ...k); el.toasts.append(d); while (el.toasts.children.length > 5) el.toasts.firstChild.remove(); setTimeout(() => d.classList.add('gone'), 4200); setTimeout(() => d.remove(), 4900); };
   U.toast = toast; on('toast', t => toast(t.text));
@@ -111,6 +114,11 @@ export async function createUI(G) {
   on('stowed', l => toast(h('span.dim', 'On the shelf: '), l.map(([k, n]) => `${nm(k)}${n > 1 ? ' x' + n : ''}`).join(', ')));
   on('crafted', r => { if (!U.isOpen('bench')) toast('Made: ', r.label ?? nm(Object.keys(r.makes)[0])); });
   on('log', () => { if (G.started && !U.isOpen()) toast(h('span.dim', 'New log entry')); });
+  // quiet lines under the compass: what the ground said, and how to use something new
+  let earT = 0; on('ear', e => { el.ear.textContent = e.text; el.ear.dataset.t = e.tone ?? 0; el.ear.classList.remove('gone'); earT = e.dur ?? 4; leadT = Math.max(leadT, 6); });
+  on('hint', k => { if (!k) return el.hint.classList.add('gone'); const t = document.body.classList.contains('touch') && G.controller?.input?.source !== 'pad', pad = G.controller?.input?.source === 'pad'; el.hint.replaceChildren(h('kbd', t ? k.touch : pad ? k.pad : k.key), ' ' + k.text); el.hint.classList.remove('gone'); });
+  let cardT = 0, cardE = null; on('recorded', d => { const c = U.notes.card(d?.id); if (!c) return; cardE?.remove(); hud.append(cardE = c); cardT = 8; hud.classList.add('spec'); sfx('specimen'); });
+  on('use', () => { const k = el.prompt.querySelector('.key'); k.classList.remove('pop'); void k.offsetWidth; k.classList.add('pop'); });
   on('found', f => { toast(h('em', f.name)); capQ.push({ text: f.text, d: Math.max(6, f.text.split(' ').length * .34), delay: .2 }); sfx('objective'); });
   on('ui', u => { if (u.open === 'wrist') U.open('wrist', { tab: u.tab }); else U.open(u.open, u); });
   on('chapter', c => { if (c.sleep) return; toast(h('em', `Sol ${c.sol}`)); });
@@ -146,23 +154,35 @@ export async function createUI(G) {
     cx.globalAlpha = 1; cx.fillStyle = COL.bone; cx.beginPath(); cx.moveTo(W / 2, 10); cx.lineTo(W / 2 - 4, 3); cx.lineTo(W / 2 + 4, 3); cx.fill();
     const p = G.player?.pos; if (!p) return; const o = M()?.objective?.();
     const mk = (q, kind, main) => { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < (main ? 5 : 25)) return; let a = Math.atan2(dx, -dz) * 180 / Math.PI, x = X(a), edge = 0; if (x == null) { if (!main) return; const s = ((a - yaw) % 360 + 540) % 360 - 180; edge = Math.sign(s) || 1; x = W / 2 + edge * (W / 2 - 14); } const y = Y(x) + 34;
-      cx.globalAlpha = main ? 1 : A(x) * .9; cx.lineWidth = 2; cx.strokeStyle = main ? COL.lime : COL.bone; cx.fillStyle = cx.strokeStyle; cx.beginPath();
+      cx.globalAlpha = main ? 1 : A(x) * .9; cx.lineWidth = 2; cx.strokeStyle = main ? COL.lime : kind === 'lead' ? COL.teal : COL.bone; cx.fillStyle = cx.strokeStyle; cx.beginPath();
       if (edge) { cx.moveTo(x - edge * 4, y - 6); cx.lineTo(x + edge * 5, y); cx.lineTo(x - edge * 4, y + 6); cx.fill(); }
       else if (kind === 'home') { for (const [w2, yy] of [[8, 4], [6, -.5], [3.6, -5]]) { cx.moveTo(x + w2, y + yy); cx.ellipse(x, y + yy, w2, 2, 0, 0, 7); } cx.fill(); }
       else if (kind === 'mule') { cx.rect(x - 7, y - 4, 14, 5); cx.fill(); cx.beginPath(); for (const k of [-5, 0, 5]) { cx.moveTo(x + k + 2, y + 3.5); cx.arc(x + k, y + 3.5, 2, 0, 7); } cx.fill(); }
+      else if (kind === 'lead') { cx.arc(x, y, 5.5, 0, 7); cx.stroke(); cx.beginPath(); cx.arc(x, y, 1.8, 0, 7); cx.fill(); }
       else { cx.moveTo(x, y - 7); cx.lineTo(x + 5.5, y); cx.lineTo(x, y + 7); cx.lineTo(x - 5.5, y); cx.closePath(); cx.stroke(); }
       cx.textAlign = edge > 0 ? 'right' : edge < 0 ? 'left' : 'center'; if (main) mainX = x; if (main || (Math.abs(x - W / 2) < W * .32 && Math.abs(x - mainX) > 54)) cx.fillText(fmtDist(d), edge ? x - edge * 12 : x, edge ? y + 5 : y + 21); cx.textAlign = 'center'; };
-    let mainX = -999; if (o?.pos) mk(o.pos, 'goal', true); if (S() && !S().indoors) mk({ x: 0, z: 0 }, 'home'); const r2 = G.rover?.pos; if (r2 && !G.rover.driving && M()?.state?.idx > 3) mk(r2, 'mule'); cx.globalAlpha = 1;
+    // answers from the ground: a soft stain of light as wide as the doubt, sharp once it is close
+    const ears = G.explore?.marks?.() ?? []; for (const m of ears) {
+      const a = Math.atan2(m.x - p.x, p.z - m.z) * 180 / Math.PI, x = X(a), c = m.kind === 'salvage' ? COL.bone : COL.teal, w0 = Math.max(9, m.w * 57.3 / span * W) * (1 + m.pop * .5), w = x == null ? w0 : Math.min(w0, Math.max(16, W / 2 - Math.abs(x - W / 2))); if (x == null) { const s = ((a - yaw) % 360 + 540) % 360 - 180, ex = W / 2 + Math.sign(s) * (W / 2 - 8); cx.globalAlpha = m.k * (.45 + .55 * m.pop); cx.fillStyle = c; cx.beginPath(); cx.moveTo(ex - Math.sign(s) * 4, 27); cx.lineTo(ex + Math.sign(s) * 4, 33); cx.lineTo(ex - Math.sign(s) * 4, 39); cx.fill(); continue; }
+      const y = Y(x) + 7, g = cx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, c); g.addColorStop(.5, c + '78'); g.addColorStop(1, c + '00'); cx.save(); cx.shadowBlur = 0; cx.translate(x, y); cx.scale(w, 9 + 8 * m.pop); cx.fillStyle = g; cx.globalAlpha = m.k * (.34 + .6 * m.pop) * Math.max(.35, A(x)); cx.beginPath(); cx.arc(0, 0, 1, 0, 7); cx.fill(); cx.restore();
+      cx.globalAlpha = m.k * Math.max(.6, A(x)); cx.fillStyle = c; if (m.w < .05) { cx.beginPath(); cx.arc(x, y, 3.2, 0, 7); cx.fill(); } ears.__x ??= []; if (x > 110 && x < W - 110 && !ears.__x.some(q => Math.abs(q - x) < 74)) { ears.__x.push(x); cx.fillText(m.text, x, Y(x) + 43); } }
+    let mainX = -999; if (o?.pos) mk(o.pos, 'goal', true); const ld = M()?.lead?.(); if (ld?.pos && !ears.length) mk(ld.pos, 'lead'); if (S() && !S().indoors) mk({ x: 0, z: 0 }, 'home'); const r2 = G.rover?.pos; if (r2 && !G.rover.driving && M()?.state?.idx > 3) mk(r2, 'mule'); cx.globalAlpha = 1;
   }
   const project = (q, y = 0) => { v3.set(q.x, (q.y ?? 0) + y, q.z).project(G.camera); return v3.z > 1 || v3.z < -1 ? null : { x: (v3.x * .5 + .5) * innerWidth, y: (-v3.y * .5 + .5) * innerHeight }; };
 
-  let lastGoal = '', goalT = 0, slow = 0, promptId = null, peek = 0;
+  let lastGoal = '', goalT = 0, slow = 0, promptId = null, shownP = 0;
   U.showGoal = () => { goalT = 7; };
   const st = (e, v) => { if (e.__t !== v) { e.__t = v; e.textContent = v; } };
   function goal(dt) {
     const o = M()?.objective?.(); const key = o ? o.id + (o.n ? o.n[0] : '') : '';
     if (key !== lastGoal) { lastGoal = key; el.goal.replaceChildren(...(o ? [h('small', o.mission), o.text, o.n ? h('span.n.num', `${o.n[0]} of ${o.n[1]}${o.unit ? ' ' + o.unit : ''}`) : ''] : [])); goalT = 9; }
     const early = (M()?.state?.idx ?? 9) < 4; goalT -= dt; el.goal.classList.toggle('quiet', !o || (goalT < 0 && !early) || warnT > 0);
+  }
+  let lastLead = '', leadT = 0;
+  function lead(dt) { // the other thing: never urgent, never lime
+    const o = M()?.lead?.() ?? null, k = o?.text ?? ''; if (k !== lastLead) { lastLead = k; el.lead.textContent = k; if (k) leadT = 10; } leadT -= dt; if (goalT > 0 && k) leadT = Math.max(leadT, goalT);
+    el.lead.classList.toggle('quiet', !k || leadT < 0 || warnT > 0); const on = !!M()?.state?.flags?.listener; if (T.listen.hidden === on) T.listen.hidden = !on;
+    const j = G.explore?.jet, full = !j || j.fuel > .995; vit.querySelector('.jet').classList.toggle('on', !full && !!M()?.state?.flags?.jet);
   }
   function vitals() {
     const s = S().s, low = [];
@@ -189,18 +209,20 @@ export async function createUI(G) {
     G.setpieces?.update?.(G.paused ? 0 : dt);
     if (!G.started || !S()) return;
     if (hud.classList.contains('off') !== !!(U.isOpen() || hide || G.setpieces?.busy)) sync();
+    if (earT > 0 && (earT -= dt) <= 0) el.ear.classList.add('gone'); if (cardT > 0 && !U.isOpen()) { cardT -= dt; if (cardT < 1) { cardE?.classList.add('gone'); hud.classList.remove('spec'); } if (cardT <= 0) { cardE?.remove(); cardE = null; } }
+    const jf = G.explore?.jet; if (jf && jf.fuel < 1) { const a = vArc.jet; a.setAttribute('stroke-dasharray', `${(jf.fuel * 100).toFixed(1)} 100`); a.style.stroke = jf.fuel < .22 ? 'var(--bad)' : 'var(--teal)'; }
     if (warnT > 0 && (warnT -= dt) <= 0) el.warn.classList.add('gone');
     if (cap) { if ((capT -= dt) <= 0) { cap = null; el.caption.classList.add('gone'); } } else if (capQ.length && !G.paused) { if ((capQ[0].delay -= dt) <= 0) { cap = capQ.shift(); capT = cap.d; el.caption.textContent = cap.text; el.caption.classList.remove('gone'); } }
     if (U.isOpen() || G.setpieces?.busy) { el.prompt.classList.add('gone'); return; }
     G.camera.getWorldDirection(fw); compass(Math.atan2(fw.x, -fw.z) * 180 / Math.PI);
-    if ((slow += dt) > .1) { goal(slow); vitals(); frost(slow); slow = 0; }
+    if ((slow += dt) > .1) { goal(slow); lead(slow); vitals(); frost(slow); slow = 0; }
     // prompt, pinned to the thing itself
     const p = G.controller?.prompt ?? null, isTouch = document.body.classList.contains('touch');
     if (p) {
       const q = project(p.pos); if (promptL !== p.label) { promptL = p.label; st(pText, p.label); promptW = el.prompt.offsetWidth || 200; } const w = promptW; const x = q ? clamp(q.x - 18, 14, innerWidth - w - 14) : innerWidth / 2 - w / 2, y = q ? clamp(q.y - 18, 150, innerHeight - (isTouch ? 260 : 210)) : innerHeight * .6;
-      el.prompt.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; st(pText, p.label); st(keyT, G.controller?.input?.source === 'pad' ? 'X' : isTouch ? '' : 'E'); ring.setAttribute('stroke-dasharray', `${(p.progress * 100).toFixed(1)} 100`);
+      el.prompt.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; st(pText, p.label); st(keyT, G.controller?.input?.source === 'pad' ? 'X' : isTouch ? '' : 'E'); shownP = p.progress > shownP || !p.progress && !p.kept ? p.progress : Math.max(p.progress, p.kept ?? 0); ring.setAttribute('stroke-dasharray', `${(shownP * 100).toFixed(1)} 100`); el.prompt.classList.toggle('work', p.progress > 0); el.prompt.style.setProperty('--pr', shownP.toFixed(3)); if (!pHint.hidden) st(pHint, p.latched ? 'You can let go' : 'Hold');
     }
-    if ((p?.id ?? null) !== promptId) { promptId = p?.id ?? null; el.prompt.classList.toggle('gone', !p); pHint.hidden = !(p && p.hold > .2 && (M()?.state?.idx ?? 9) < 5); T.use.hidden = !p; T.use.textContent = p && p.hold > .2 ? 'Hold' : 'Use'; }
+    if ((p?.id ?? null) !== promptId) { promptId = p?.id ?? null; el.prompt.classList.toggle('gone', !p); shownP = 0; pHint.hidden = !(p && p.hold > .2 && (M()?.state?.idx ?? 9) < 5); T.use.hidden = !p; T.use.textContent = p && p.hold > .2 ? 'Hold' : 'Use'; }
     // objective marker in the world
     const o = M()?.objective?.(), q = o?.pos && G.player ? project(o.pos, o.target === 'self_patch' ? 0 : 1) : null, d = o?.pos ? Math.hypot(o.pos.x - G.player.pos.x, o.pos.z - G.player.pos.z) : 0;
     const show = q && d > 4.5 && q.x > 20 && q.x < innerWidth - 20 && q.y > 130 && !(p && p.id === o.target); el.mark.classList.toggle('gone', !show); if (show) { el.mark.style.transform = `translate(${q.x.toFixed(1)}px,${clamp(q.y, 140, innerHeight - 160).toFixed(1)}px)`; st(markT, fmtDist(d)); el.mark.style.opacity = d < 9 ? .5 : 1; }
@@ -231,7 +253,7 @@ export async function createUI(G) {
     if (name === 'card') return U.open('card', { sol: 216, text: 'Did the sums on water again. They came out the same. I do not know what I expected.', sleep: { hours: 9.4, ate: 1, d: { battery: -14, o2: .6, water: -2.1 } } });
     document.body.classList.toggle('photo', name === 'photo'); if (name === 'photo') return U.photo(); if (name === 'radio') return U.open('radio', { script: arg ?? 'contact', fast: true });
     if (['bench', 'sleep', 'station', 'pack'].includes(name)) { G.player?.teleport?.(-1.8, .7, -1.2, 0); s.indoors = true; }
-    if (['map', 'station', 'suit', 'pack', 'log', 'tasks'].includes(name)) return U.open('wrist', { tab: name }); U.open(name, { tab: arg });
+    if (['map', 'station', 'suit', 'pack', 'log', 'tasks', 'notes'].includes(name)) return U.open('wrist', { tab: name }); U.open(name, { tab: arg });
   }
   return U;
 }

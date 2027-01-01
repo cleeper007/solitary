@@ -478,7 +478,7 @@ export async function createWorld(G) {
     autoDoors(dt);
 
     // where is the player, where is the camera
-    camP.setFromMatrixPosition(G.camera.matrixWorld); const pp = G.player?.pos, room = roomAt(pp ?? camP), camRoom = roomAt(camP) && camP.y > .5 && camP.y < 3.7 ? roomAt(camP) : null, inside = !!room;
+    camP.setFromMatrixPosition(G.camera.matrixWorld); const pp = G.player?.pos, room = pp?.y > 1.7 ? null : roomAt(pp ?? camP), camRoom = roomAt(camP) && camP.y > .5 && camP.y < 3.7 ? roomAt(camP) : null, inside = !!room;
     if (inside !== W.indoors) { W.indoors = inside; curProbe = undefined; if (G.player?.setIndoors) G.player.setIndoors(inside); else G.events.emit('indoors', inside); } W.room = room;
     if (frames === 2) captureProbes(); if (probed) setProbe(room ?? camRoom ?? 'hab');
 
@@ -497,7 +497,7 @@ export async function createWorld(G) {
     scrT -= dt; if (scrT <= 0 && (room || camRoom || G.shot)) { scrT = .5; if (G.survival?.st) { hist.shift(); hist.push(clamp((G.survival.st.solarNow ?? 0) / 8)); } drawScreens(); }
     if (frames > 4) snap = false;
   };
-  W.surface = (x, z) => roomAt({ x, y: 1, z }) ? 'metal' : null; W.roomAt = roomAt; W.groups = groups; W.materials = M; W.lights = { key };
+  W.surface = (x, z) => roomAt({ x, y: 1, z }) ? 'metal' : null; W.roomAt = p => p.y > 1.7 ? null : roomAt(p); /* standing on the roof is outside */ W.groups = groups; W.materials = M; W.lights = { key };
   G.world = W; globalThis.__world = W;
   return W;
 }
