@@ -256,6 +256,7 @@ export async function createController(G) {
     const S = 9; for (let i = 1; i <= S; i++) { const h = max * i / S; if (h > t + .3) break; const x = p.x + d.x * h, y = p.y + d.y * h, z = p.z + d.z * h, gy = P.groundAt(x, z, P.pos.y, 1.2) + .22; if (y < gy) { const h0 = max * (i - 1) / S, y0 = p.y + d.y * h0 - (P.groundAt(p.x + d.x * h0, p.z + d.z * h0, P.pos.y, 1.2) + .22), y1 = y - gy; t = Math.min(t, h0 + (h - h0) * clamp(y0 / Math.max(1e-4, y0 - y1), 0, 1)); break; } }
     // greenhouse: the membrane is a barrel vault, its box colliders only cover the side walls
     if (P.indoors && p.x > 6.5 && p.x < 18.4 && Math.abs(p.z) < 2.3) { const R = 2.35, oy = p.y - .7, A = d.y * d.y + d.z * d.z, B = oy * d.y + p.z * d.z, K = oy * oy + p.z * p.z - R * R; if (K < 0 && A > 1e-5) t = Math.min(t, (-B + Math.sqrt(B * B - A * K)) / A); }
+    if (G.hollow?.active) t = Math.min(t, G.hollow.castCam(p, d, t)); // cave walls and ceiling
     return Math.max(P.indoors ? .1 : .35, t);
   }
   C.castCam = castCam;
