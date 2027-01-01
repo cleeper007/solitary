@@ -138,7 +138,7 @@ uniform vec4 uKnA[4]; uniform vec4 uKnB[4]; uniform vec3 uFog;
 vec3 hxHue(float s) { vec3 c = mix(vec3(0.42, 0.72, 0.20), vec3(0.05, 0.80, 0.52), smoothstep(0.02, 0.22, s)); c = mix(c, vec3(0.08, 0.46, 1.0), smoothstep(0.34, 0.50, s)); c = mix(c, vec3(0.52, 0.26, 1.0), smoothstep(0.60, 0.74, s)); return mix(c, vec3(0.05, 0.62, 0.78), smoothstep(0.84, 0.93, s)); } // each stretch of the cave has its own colour
 float hxWave(float s) { float d = (s - uWave.x) / uWave.z; return uWave.y * exp(-d * d) + uWave.w * smoothstep(uWave.x - 0.02, uWave.x + 0.05, s); }
 float hxKnock(vec3 p) { float k = 0.0; for (int i = 0; i < 4; i++) { float a = uTime - uKnB[i].x; if (a < 0.0 || a > 5.0) continue; float r = distance(p, uKnA[i].xyz), q = (r - a * uKnB[i].y) / uKnB[i].z; k += uKnA[i].w * exp(-q * q) * exp(-a * 0.75); } return k; }
-vec3 hxLight(vec4 L, float s) { float w = hxWave(s); vec3 hu = hxHue(s); return mix(hu, vec3(0.5), 0.30) * uFilmC.g * L.x * (1.0 + 2.6 * w) + uNeighC * L.y + uSkyC * L.z + uGlassC * L.w * (1.0 + 2.0 * w); }
+vec3 hxLight(vec4 L, float s) { float w = hxWave(s); vec3 hu = hxHue(s); return mix(hu, vec3(0.5), 0.30) * uFilmC.g * L.x * (1.0 + 2.6 * w) + uNeighC * L.y + uSkyC * L.z + uGlassC * L.w * (1.0 + 2.0 * w) + (mix(hu, vec3(1.0, 0.62, 0.28), 0.55) * 0.5 + 0.06) * w * 0.20; }
 vec3 hxMist(vec3 c, float d) { return mix(uFog, c, exp(-max(d - 2.0, 0.0) * 0.022)); }
 `;
 export function caveMaterial(G, U, salt) {
@@ -163,12 +163,12 @@ export function caveMaterial(G, U, salt) {
         vec3 c = cx * b.x + cz * b.z + cy * b.y; float h = nx.b * b.x + nz.b * b.z + ny.b * b.y;
         vec3 t = vec3(0.0); { vec2 a = nx.rg * 2.0 - 1.0; t += vec3(0.0, a.y, -a.x) * b.x; a = nz.rg * 2.0 - 1.0; t += vec3(-a.x, a.y, 0.0) * b.z; a = ny.rg * 2.0 - 1.0; t += vec3(-a.x, 0.0, -a.y) * b.y; }
         vec4 fx = texture(uGN, vec3((b.y > max(b.x, b.z) ? P.xz : b.x > b.z ? P.zy : P.xy) * 0.83, 3.0), -1.0); hxN = normalize(N + t * 0.95 + (b.y > 0.5 ? vec3(0.5 - fx.r, 0.0, 0.5 - fx.g) : b.x > b.z ? vec3(0.0, fx.g - 0.5, 0.5 - fx.r) : vec3(0.5 - fx.r, fx.g - 0.5, 0.0)) * 1.5);
-        float lum = dot(c, vec3(0.35, 0.45, 0.2)) * (0.55 + 0.9 * fx.b); vec3 basalt = mix(vec3(lum), c, 0.25) * vec3(0.50, 0.52, 0.56);
+        float lum = dot(c, vec3(0.35, 0.45, 0.2)) * (0.55 + 0.9 * fx.b); vec3 basalt = mix(vec3(lum), c, 0.25) * vec3(0.56, 0.58, 0.62);
         float big = texture(uGN, vec3(P.xz * 0.031 + P.y * 0.045, 3.0)).b, bed = sin((P.y + big * 1.6) * 4.05) * 0.5 + 0.5; // alternating dark flows and pale evaporite beds
         float crust = smoothstep(0.50, 0.72, bed * 0.55 + big * 0.35 + h * 0.3) * (1.0 - smoothstep(0.55, 0.9, abs(N.y)) * 0.6);
         float line = smoothstep(0.55, 0.05, abs(P.y - (${WATER.toFixed(2)} + 0.18 + (fx.b - 0.5) * 0.35))) ; crust = max(crust, line);
-        vec3 salt = vec3(0.60, 0.55, 0.48) * (0.45 + 0.9 * h) * (0.8 + 0.4 * fx.b); vec3 floorC = mix(vec3(0.085, 0.075, 0.070), vec3(0.20, 0.165, 0.13), fx.b) * (0.6 + 0.8 * h);
-        hxA = mix(mix(basalt, salt, crust), mix(floorC, c * vec3(0.62, 0.50, 0.42), smoothstep(706.0, 694.0, P.x)), smoothstep(0.72, 0.93, N.y) * (1.0 - 0.8 * line));
+        vec3 salt = vec3(0.44, 0.41, 0.37) * (0.45 + 0.9 * h) * (0.8 + 0.4 * fx.b); vec3 floorC = mix(vec3(0.085, 0.075, 0.070), vec3(0.20, 0.165, 0.13), fx.b) * (0.6 + 0.8 * h);
+        hxA = mix(mix(basalt, salt, crust), mix(floorC, mix(vec3(lum), c, 0.55) * vec3(0.66, 0.56, 0.50), smoothstep(706.0, 694.0, P.x)), smoothstep(0.72, 0.93, N.y) * (1.0 - 0.8 * line));
         float bp = (P.y + big * 1.9 + 0.5 * sin(P.x * 0.31) * cos(P.z * 0.27)) * 2.3 + fx.b * 0.35, bf = fract(bp), bh = fract(sin(floor(bp) * 12.99) * 437.5), up = 1.0 - smoothstep(0.55, 0.85, abs(N.y)), joint = mix(1.0, smoothstep(0.0, 0.10 + 0.1 * bh, bf) * smoothstep(1.0, 0.90, bf), up); // thin flows, each with a soft shoulder and a dark seam under it
         hxN = normalize(hxN + vec3(0.0, (bf - 0.55) * 0.9 * up * (0.4 + bh), 0.0)); hxA *= (0.72 + 0.5 * bh) * mix(0.35, 1.0, joint);
         float wet = smoothstep(0.38, 0.62, big + 0.25 * (0.5 - h)) * (1.0 - 0.6 * crust) * smoothstep(695.0, 712.0, P.x); hxA *= 1.0 - 0.45 * wet; hxR = mix(0.92, 0.28, wet); hxO = vM.x * mix(0.35, 1.0, smoothstep(0.1, 0.6, h)) * mix(0.5, 1.0, joint);
