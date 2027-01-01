@@ -134,7 +134,7 @@ export function createScreens(G, U) {
   function bench() {
     const v = I(), D = v.ITEMS, list = h('div.list'), det = h('div.det'); const story = M().objective()?.id ?? '';
     const want = { 'pressure.kits': 'patch', 'oxygen.gasket': 'gasket', 'relay.mast': 'mast', 'relay.build': 'relay', 'pad.lamps': 'beacon', 'storm.seam': 'patch' }[story];
-    const reached = r => !r.story || r.id === 'gasket' || (r.id === 'beacon' || r.id === 'bunks' ? M().state.flags.contact : M().state.idx >= 7); const vis = () => v.RECIPES.filter(r => reached(r) && !(r.once && v.made[r.id])).sort((a, b) => (b.id === want) - (a.id === want));
+    const reached = r => !r.story || r.id === 'gasket' || (r.id === 'beacon' || r.id === 'bunks' ? M().state.flags.contact : M().reached('donor')); const vis = () => v.RECIPES.filter(r => reached(r) && !(r.once && v.made[r.id])).sort((a, b) => (b.id === want) - (a.id === want));
     let sel = vis()[0], prog = 0, holding = false, bar = null, btn = null;
     const draw = () => { const f = document.activeElement?.dataset?.r; list.replaceChildren(...vis().map(r => { const b = v.blocked(r); return h('button.lnk' + (b ? '' : '.can'), { 'data-r': r.id, 'aria-current': String(r === sel), onclick: () => { sel = r; draw(); } }, h('span', recipeName(r)), h('em', r.id === want && !b ? 'Needed now' : b ?? 'Ready')); })); if (f) list.querySelector(`[data-r=${f}]`)?.focus();
       const b = v.blocked(sel), n = sel.makes ? Object.values(sel.makes)[0] : 1; bar = h('span.hold'); btn = h('button.btn.make', { disabled: !!b }, bar, h('span', b ?? 'Hold to make')); btn.onpointerdown = e => { e.preventDefault(); btn.focus(); holding = true; }; btn.oncontextmenu = e => e.preventDefault();

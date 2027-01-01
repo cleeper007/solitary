@@ -390,7 +390,7 @@ await tween(1.95, t => { // 'mount' is two high steps (1.1 s): ground -> step ->
   for (const k of ['key:rover', 'key:interact']) G.events.on(k, () => { if (api.driving) api.exit(); });
   G.events.on('key:lamps', () => { if (api.driving) api.toggleLights(); });
   api.toggleLights = on => { api.headlights = on ?? !api.headlights; G.audio?.play?.('click', { pos: api.pos }); };
-  const hold = { id: 'rover', pos: V(), radius: 2.3, label: 'Drive the Mule', hold: 0, anim: null, busy: false, enabled: () => api.enabled && !api.driving && !hold.busy, onUse: () => api.enter() };
+  const hold = { id: 'rover', pos: V(), radius: 3.1, label: 'Drive the Mule', hold: 0, anim: null, busy: false, enabled: () => api.enabled && !api.driving && !hold.busy, onUse: () => api.enter() };
   G.interactables.push(hold); api.interactable = hold;
   const inner = api.update; api.update = dt => { if (dt > 0) G.events.emit('roverTick', dt); inner(dt); };
 
