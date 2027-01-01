@@ -124,7 +124,7 @@ export function createGlass(G, U, plates) {
       void main(){ vec3 V = normalize(cameraPosition - vW), N = normalize(vN); float e = vK.w; vec2 c = vK.xy;
       float lit = 0.0, hot = 0.0; for (int i = 0; i < 16; i++) { float a = uTime - uStep[i].z; if (a < 0.0 || a > 7.0) continue; float r = distance(c, uStep[i].xy), front = a * 3.2, q = (r - front) / 0.75; lit += uStep[i].w * exp(-q * q) * exp(-a * 0.55) * 1.1; hot += uStep[i].w * smoothstep(0.85, 0.15, distance(vW.xz, uStep[i].xy)) * exp(-a * 1.5) + uStep[i].w * smoothstep(0.9, 0.3, r) * exp(-a * 1.1) * 0.55; }
       float idle = pow(0.5 + 0.5 * sin(uTime * 0.5 + c.x * 0.55 + sin(c.y * 0.7 + uTime * 0.21) * 1.4 + vK.z * 1.2), 6.0) * 0.10 + 0.010; float w = hxWave(0.55 + (c.x - 741.0) * 0.012);
-      lit = min(lit, 2.0) + idle + w * 1.1 + min(hxKnock(vW), 2.0) * 0.5;
+      lit = min(lit, 2.0) + idle + w * 0.6 + min(hxKnock(vW), 2.0) * 0.5;
       vec3 R = refract(-V, N, 0.75); vec2 in1 = vW.xz + R.xz / max(-R.y, 0.25) * 0.10, in2 = vW.xz + R.xz / max(-R.y, 0.25) * 0.26; float f1 = texture(uGN, vec3(in1 * 0.55 + vK.z * 3.0, 3.0)).b, f2 = texture(uGN, vec3(in2 * 0.9 + vK.z, 2.0)).b; float crack = smoothstep(0.60, 0.80, f1), fleck = smoothstep(0.62, 0.9, f2);
       float rim = smoothstep(0.55, 1.0, e), fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
       vec3 tint = mix(vec3(0.10, 0.50, 1.0), vec3(0.25, 0.95, 0.85), clamp(vK.z * 0.6 + lit * 0.25, 0.0, 1.0)); vec3 col = vec3(0.0022, 0.0045, 0.006) + vec3(0.010, 0.018, 0.024) * fleck + vec3(0.005, 0.009, 0.012) * f2;

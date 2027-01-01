@@ -138,7 +138,7 @@ uniform vec4 uKnA[4]; uniform vec4 uKnB[4]; uniform vec3 uFog;
 vec3 hxHue(float s) { vec3 c = mix(vec3(0.42, 0.72, 0.20), vec3(0.05, 0.80, 0.52), smoothstep(0.02, 0.22, s)); c = mix(c, vec3(0.08, 0.46, 1.0), smoothstep(0.34, 0.50, s)); c = mix(c, vec3(0.52, 0.26, 1.0), smoothstep(0.60, 0.74, s)); return mix(c, vec3(0.05, 0.62, 0.78), smoothstep(0.84, 0.93, s)); } // each stretch of the cave has its own colour
 float hxWave(float s) { float d = (s - uWave.x) / uWave.z; return uWave.y * exp(-d * d) + uWave.w * smoothstep(uWave.x - 0.02, uWave.x + 0.05, s); }
 float hxKnock(vec3 p) { float k = 0.0; for (int i = 0; i < 4; i++) { float a = uTime - uKnB[i].x; if (a < 0.0 || a > 5.0) continue; float r = distance(p, uKnA[i].xyz), q = (r - a * uKnB[i].y) / uKnB[i].z; k += uKnA[i].w * exp(-q * q) * exp(-a * 0.75); } return k; }
-vec3 hxLight(vec4 L, float s) { float w = hxWave(s); vec3 hu = hxHue(s); return mix(hu, vec3(0.5), 0.30) * uFilmC.g * L.x * (1.0 + 2.6 * w) + uNeighC * L.y + uSkyC * L.z + uGlassC * L.w * (1.0 + 2.0 * w) + (mix(hu, vec3(1.0, 0.62, 0.28), 0.55) * 0.5 + 0.06) * w * 1.0; }
+vec3 hxLight(vec4 L, float s) { float w = hxWave(s); vec3 hu = hxHue(s); return mix(hu, vec3(0.5), 0.30) * uFilmC.g * L.x * (1.0 + 2.6 * w) + uNeighC * L.y + uSkyC * L.z + uGlassC * L.w * (1.0 + 2.0 * w) + mix(hu, vec3(1.0, 0.54, 0.20), 0.82) * (0.35 + 0.65 * L.x + 0.25) * w * 1.15; }
 vec3 hxMist(vec3 c, float d) { return mix(uFog, c, exp(-max(d - 2.0, 0.0) * 0.022)); }
 `;
 export function caveMaterial(G, U, salt) {
