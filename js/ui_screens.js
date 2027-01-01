@@ -5,8 +5,8 @@ import { createDish, createRadio } from './ui_radio.js';
 import { recipeName } from './inventory.js';
 
 const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.500 8.500l3.500 4 7.500-9"/></svg>', RING = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.600"><circle cx="8" cy="8" r="5.500"/></svg>', NOW = '<svg viewBox="0 0 16 16" fill="none" stroke="#dbe35a" stroke-width="2"><path d="M8 1.500l5 6.500-5 6.500-5-6.500z"/></svg>';
-const KEYS = [['W A S D', 'Walk'], ['Shift', 'Long skipping run'], ['Space', 'Jump'], ['Mouse', 'Move it to look around. Click to capture it, wheel to zoom'], ['Hold E', 'Use whatever is in front of you'], ['F or Tab', 'Wrist computer'], ['M', 'Map'], ['J', 'Log'], ['L', 'Suit lamps'], ['R', 'Get out of the Mule'], ['V', 'Switch shoulder'], ['P', 'Photo mode'], ['H', 'This page'], ['Esc', 'Pause']];
-const TOUCH = [['Left thumb', 'Walk'], ['Right thumb', 'Look'], ['Hold', 'Use whatever is in front of you'], ['Run, Jump, Lamp', 'As labelled'], ['Three lines', 'Wrist computer']];
+const KEYS = [['W A S D', 'Walk'], ['Shift', 'Long skipping run'], ['Space', 'Jump', 'nojet'], ['Space', 'Jump. Hold it in the air to fire the jets, tap to hover, and save a puff for the landing', 'jet'], ['Q', 'Thump the ground and listen', 'listener'], ['Mouse', 'Move it to look around. Click to capture it, wheel to zoom'], ['Hold E', 'Use whatever is in front of you. Long jobs finish by themselves, and wait if you walk off'], ['F or Tab', 'Wrist computer'], ['M', 'Map'], ['J, N', 'Log and field notes'], ['L', 'Suit lamps'], ['R', 'Get out of the Mule'], ['V', 'Switch shoulder'], ['P', 'Photo mode'], ['H', 'This page'], ['Esc', 'Pause']];
+const TOUCH = [['Left thumb', 'Walk'], ['Right thumb', 'Look'], ['Hold', 'Use whatever is in front of you'], ['Run, Jump, Lamp', 'As labelled'], ['Hold Jump', 'In the air, fires the jets. Save a puff for the landing', 'jet'], ['Listen', 'Thump the ground and see what answers', 'listener'], ['Three lines', 'Wrist computer']];
 
 export function createScreens(G, U) {
   const S = () => G.survival, M = () => G.missions, I = () => G.inventory, isTouch = () => document.body.classList.contains('touch');
@@ -54,10 +54,10 @@ export function createScreens(G, U) {
       sel('subtitles', 'Subtitles', [[0, 'Off'], [1, 'Normal'], [1.25, 'Large']]), sw('colour', 'Colour-blind safe gauges'), sw('calm', 'Reduce motion and shake'), diff),
       h('div', { style: 'margin-top:24px' }, h('button.btn', { onclick: () => U.close('settings'), 'data-first': true }, 'Done')))) };
   }
-  const controls = () => ({ el: h('div.sheet.dark', { style: 'align-content:start' }, h('div', { style: 'width:min(880px,100%)' }, h('h1', 'Controls'), h('div.keys', (isTouch() ? TOUCH : KEYS).map(([k, t]) => h('div', h('kbd', k), h('span', t)))), h('p.why', { style: 'margin-top:22px' }, 'The notch on the air gauge is what you need to walk to the nearest air. Turn round before the arc reaches it.'), h('button.btn', { onclick: () => U.close('controls') }, 'Done'))) });
+  const controls = () => ({ el: h('div.sheet.dark', { style: 'align-content:start' }, h('div', { style: 'width:min(880px,100%)' }, h('h1', 'Controls'), h('div.keys', (isTouch() ? TOUCH : KEYS).filter(k => !k[2] || (k[2] === 'nojet' ? !M()?.state?.flags?.jet : M()?.state?.flags?.[k[2]])).map(([k, t]) => h('div', h('kbd', k), h('span', t)))), h('p.why', { style: 'margin-top:22px' }, 'The notch on the air gauge is what you need to walk to the nearest air. Turn round before the arc reaches it.'), h('button.btn', { onclick: () => U.close('controls') }, 'Done'))) });
 
   // ------------------------------------------------------------------ wrist computer
-  const TABS = [['tasks', 'Tasks'], ['station', 'Station'], ['suit', 'Suit'], ['pack', 'Pack'], ['log', 'Log'], ['map', 'Map']];
+  const TABS = [['tasks', 'Tasks'], ['station', 'Station'], ['suit', 'Suit'], ['pack', 'Pack'], ['log', 'Log'], ['notes', 'Notes'], ['map', 'Map']];
   let lastTab = 'tasks';
   function wrist(arg) {
     const pane = h('div.pane', { role: 'tabpanel', tabindex: -1 }), bar = h('div.tabs', { role: 'tablist' }); let cur = null, disp = null;
@@ -65,8 +65,8 @@ export function createScreens(G, U) {
     for (const [t, name] of TABS) bar.append(h('button', { role: 'tab', 'data-t': t, onclick: () => show(t) }, name));
     bar.append(h('span.sp'), h('button.cl', { onclick: () => U.close('wrist'), 'aria-label': 'Close' }, 'Close'));
     const start = arg?.tab ?? lastTab; show(start); bar.querySelector(`[data-t=${start}]`)?.setAttribute('data-first', '');
-    const HOT = { KeyM: 'map', KeyJ: 'log', KeyI: 'pack', KeyF: 'close' };
-    return { el: h('div.wrist.dark', bar, pane), close: () => disp?.close?.(), update: dt => disp?.update?.(dt), key: e => { const k = HOT[e.code]; if (k && !e.repeat) { if (k === 'close' || k === cur) U.close('wrist'); else show(k); return true; } const n = +e.key; if (n >= 1 && n <= 6) { show(TABS[n - 1][0]); return true; } } };
+    const HOT = { KeyM: 'map', KeyJ: 'log', KeyN: 'notes', KeyI: 'pack', KeyF: 'close' };
+    return { el: h('div.wrist.dark', bar, pane), close: () => disp?.close?.(), update: dt => disp?.update?.(dt), key: e => { const k = HOT[e.code]; if (k && !e.repeat) { if (k === 'close' || k === cur) U.close('wrist'); else show(k); return true; } const n = +e.key; if (n >= 1 && n <= TABS.length) { show(TABS[n - 1][0]); return true; } } };
   }
   const panes = {
     tasks(p) {
@@ -76,8 +76,9 @@ export function createScreens(G, U) {
       const place = [...M().PLACES, ...M().FINDS, ...(st.flags.pantry ? M().CORES : [])], got = place.filter(x => st.found.includes(x.id) || st.cores?.includes(x.id));
       const board = M().board?.() ?? [], rd = ['pad', 'six', 'burn'].includes(m?.id) && !st.ended ? M().ready() : null;
       const extra = [rd ? [h('h3', { style: 'margin-top:26px' }, `Ready for six, ${rd.filter(x => x.ok).length} of 5`), rd.map(x => h('div.row', h('span', x.text), h('span.num', { style: x.ok ? 'color:var(--lime)' : '' }, x.ok ? 'Done' : `${n1(x.have)} of ${x.need}${x.unit ? ' ' + x.unit : ''}`)))] : null,
-        board.length ? [h('h3', { style: 'margin-top:26px' }, 'If there is time'), board.slice(0, 7).map(b => h('div.row', h('span', b.text), h('span.num.dim', b.d != null && b.d > 25 ? fmtDist(b.d) : ''), b.note ? h('p', b.note) : null))] : null];
-      fill(p, h('div.cols', h('section', h('h2', st.ended ? 'Nothing left on the list' : m?.title ?? 'All quiet'), h('ol.steps', steps), o?.pos && G.player ? h('p.dim', { style: 'margin-top:14px' }, `${fmtDist(Math.hypot(o.pos.x - G.player.pos.x, o.pos.z - G.player.pos.z))} from here.`) : null, extra),
+        board.length ? [h('h3', { style: 'margin-top:26px' }, 'If there is time'), board.slice(0, 4).map(b => h('div.row', h('span', b.text), h('span.num.dim', b.d != null && b.d > 25 ? fmtDist(b.d) : ''), b.note ? h('p', b.note) : null))] : null];
+      const ld = M().lead?.(), other = ld && !st.ended ? h('div.other', h('h3', 'Something else'), h('p', ld.text), ld.pos && G.player ? h('p.dim.num', `${fmtDist(Math.hypot(ld.pos.x - G.player.pos.x, ld.pos.z - G.player.pos.z))} from here.`) : null) : null;
+      fill(p, h('div.cols', h('section', other, h('h2', st.ended ? 'Nothing left on the list' : m?.title ?? 'All quiet'), h('ol.steps', steps), o?.pos && G.player ? h('p.dim', { style: 'margin-top:14px' }, `${fmtDist(Math.hypot(o.pos.x - G.player.pos.x, o.pos.z - G.player.pos.z))} from here.`) : null, extra),
         h('section', h('h3', tgt), h('div.three', { style: 'grid-template-columns:1fr;margin-bottom:8px' }, h('div', h('b.num', st.ended ? 'Done' : contact ? `Sol ${end}` : left > 48 ? `${Math.floor(left / 24)} sols, ${Math.floor(left % 24)} hours` : `${Math.max(0, Math.floor(left))} hours`), h('span', contact ? 'They heard you.' : S().difficulty === 'story' ? 'On Story the burn waits for you.' : 'Noon on Sol 224. The relay has to be talking by then.'))),
           h('div.gauge', { style: 'margin:14px 0 6px' }, h('i', { style: `width:${f * 100}%` }), h('u', { style: `left:${12.5 / 14 * 100}%` })), h('div', { style: 'display:flex;justify-content:space-between;font-size:14px', class: 'dim' }, h('span', 'Sol 212'), h('span', 'Sol 226')),
           h('h3', { style: 'margin-top:34px' }, `Places and finds, ${got.length} of ${place.length}`), got.length ? h('div', got.map(x => h('div.row', h('span', x.name)))) : h('p.dim', 'Nothing yet. There are overlooks, old notes and a few things other people left behind.'))));
@@ -125,6 +126,7 @@ export function createScreens(G, U) {
       const F = [...M().PLACES, ...M().FINDS, ...M().CORES].filter(x => M().state.found.includes(x.id) || M().state.cores?.includes(x.id)); if (F.length) { list.append(h('h3', { style: 'margin-top:20px' }, 'Places and finds')); F.forEach(x => { const b = lnk(x.name, () => { art.replaceChildren(h('h2', x.name), h('p', x.text)); for (const c of list.children) c.setAttribute('aria-current', String(c === b)); }); list.append(b); }); }
       fill(p, h('div.logs', list, art)); if (L[0]) show(L[0], list.children[0]); else art.append(h('p', 'Nothing written yet.'));
     },
+    notes(p) { return U.notes.mount(p); },
     map(p) { const m = map.mount(); p.replaceChildren(m.el); m.fit(); return m; },
   };
 
