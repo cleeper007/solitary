@@ -212,7 +212,7 @@ export async function createSites(G) {
   const F = G.floors, fl = (x0, z0, x1, z1, y) => F.push({ min: [H.x + x0, H.z + z0], max: [H.x + x1, H.z + z1], y: Y(y), heron: 1 }); fl(-1.84, -.76, 1.84, .76, H.deck); fl(-1.3, -1.3, 1.3, 1.3, H.deck); fl(-.76, -1.84, .76, 1.84, H.deck); fl(-1.6, -1.05, 1.6, 1.05, H.deck); fl(-1.05, -1.6, 1.05, 1.6, H.deck); fl(-2.24, -.63, -1.60, -.03, .925); fl(-.5, -.5, .5, .5, H.deck + .12); const colY = own.map(c => [c, c.y1]);
 
   const it = (id, x, y, z, o) => { const i = { id, pos: V(H.x + x, hy + y, H.z + z), radius: 2.2, hold: .4, anim: 'interact', ...o }; G.interactables.push(i); return i; };
-  it('heron_card', -1.78, 1.55, .62, { radius: 1.9, label: () => G.missions?.state?.pages?.includes?.('ruiz') ? 'Read the card again' : 'Read the card', enabled: () => running() && S.heron.visible, onUse: () => emit('site', { id: 'heron', part: 'card' }) });
+  it('heron_card', -1.78, 1.55, .62, { radius: 1.9, anim: 'touch', label: () => G.missions?.state?.pages?.includes?.('ruiz') ? 'Read the card again' : 'Read the card', enabled: () => running() && S.heron.visible, onUse: () => emit('site', { id: 'heron', part: 'card' }) });
   it('heron_pack', 0, 1.5, 1.9, { label: 'Take the thruster pack', hold: 2, enabled: () => running() && S.heron.visible && !flags().jet, onUse: () => { G.audio?.play?.('pickup', { pos: pack.getWorldPosition(V()) }); G.fx?.burst?.('sift', pack.getWorldPosition(V()), { scale: .7 }); emit('site', { id: 'heron', part: 'jet' }); later(); } });
   it('heron_cell', 0, 1.4, -1.85, { label: 'Pull the fuel cell', hold: 3, enabled: () => running() && S.heron.visible && !flags().heronCell, onUse: () => { G.audio?.play?.('power_down', { pos: cell.getWorldPosition(V()) }); emit('site', { id: 'heron', part: 'cell' }); later(); } });
 
@@ -262,7 +262,7 @@ export async function createSites(G) {
   S.splinter.updateMatrixWorld(true); S.splinter.traverse(o => { o.matrixAutoUpdate = false; });
   const ironC = { type: 'cyl', x: X.x + .03, z: X.z, r: .60, y0: sy - 1, y1: sy + 1.45, off: true }; C.push(ironC); const park = { type: 'cyl', y: 0 }; void park;
   const smoke = G.fx?.emitter?.('steam', { pos: V(X.x - .1, sy + 1.45, X.z + .05), dir: V(.1, 1, .05), rate: .1, scale: .55, on: false }), smoke2 = G.fx?.emitter?.('steam', { pos: V(X.x + .9, sy + .1, X.z + .5), dir: V(.2, 1, .1), rate: .07, scale: .4, on: false });
-  G.interactables.push({ id: 'splinter_look', pos: V(X.x, sy + 1.0, X.z), radius: 2.9, hold: .6, anim: 'look_up', label: 'Look at the Splinter', enabled: () => running() && crater, onUse: () => emit('site', { id: 'splinter', part: 'look' }) });
+  G.interactables.push({ id: 'splinter_look', pos: V(X.x, sy + 1.0, X.z), radius: 2.9, hold: .6, anim: 'inspect', stand: 1.25, label: 'Look at the Splinter', enabled: () => running() && crater, onUse: () => emit('site', { id: 'splinter', part: 'look' }) });
 
   /* ---------------------------------------------------------------- derived from state */
   let heronOn = true, t = 1, drawn = false;

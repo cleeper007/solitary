@@ -1,6 +1,7 @@
 // Input, movement physics, camera rig and interaction prompts. API documented in docs/NOTES-player.md
 import * as THREE from 'three';
 import { wrapPi } from './astronaut.js';
+import { createTasks } from './tasks.js';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -126,16 +127,20 @@ export async function createController(G) {
   }
   const wish = new V3(), n = new V3(0, 1, 0), g = { y: 0, n: new V3(0, 1, 0), floor: null }, tmp = new V3(), tmp2 = new V3(); let jumpWind = -1, fallFrom = 0, slideT = 0, idleLook = 9, stuckT = 0;
   C.jumpSpeed = 2.55; // ~0.88 m apex, 1.4 s hang at 3.71 m/s^2
+  // the last step or two up to a job is taken by itself: auto = {x, z, v} in world space. The heading eases in and out instead of snapping round.
+  let auto = null, yawV = 0;
   function move(dt) {
     const free = P.enabled && C.enabled && !uiOpen() && (!P.busy || (P.softAct && P.softAct === P.action)) && !(P.busyUntil > 0) && !P.dead && !C.cineOn && !C.photoOn, G3 = P.gaits; let mx = free ? input.move.x : 0, my = free ? input.move.y : 0; const mag = Math.min(1, Math.hypot(mx, my));
     if (mag > .1 && P.softAct && P.softAct === P.action) { P.stop(); P.softAct = null; } if (!P.action) P.softAct = null;
     const sy = Math.sin(C.yaw), cy = Math.cos(C.yaw); wish.set(sy * my - cy * mx, 0, cy * my + sy * mx); if (wish.lengthSq() > 1e-6) wish.normalize();
     P.groundAt(P.pos.x, P.pos.z, P.pos.y, STEP, g); n.copy(g.n);
+    if (auto) { mx = my = 0; } // steered below
     // target speed by gait
     const storm = P.indoors ? 0 : clamp(((G.env?.dust ?? 0) - .45) / .35, 0, 1) * clamp((G.env?.wind?.length?.() ?? 4) / 5, 0, 1); P.storm = storm; const tired = P.exertion > .92 ? 1 : 0;
     let v; if (P.crouch) v = .7; else if (P.carrying) v = G3.carry; else if (input.aim) v = G3.walk; else if (P.indoors) v = input.run ? lerp(G3.walk, G3.lope, .45) : G3.walk; else if (input.walk) v = G3.walk; else v = input.run ? G3.sprint : G3.lope;
     if (input.source !== 'kbm' && !input.run && mag < .55) v = Math.min(v, G3.walk); v *= mag > .02 ? lerp(.45, 1, mag) : 0; if (P.load) v = Math.min(v, lerp(G3.walk, G3.lope, .75)); v = lerp(v, Math.min(v, G3.storm), storm) * C.speedScale * (P.speedScale ?? 1);
-    const along = g.floor ? 0 : -(n.x * wish.x + n.z * wish.z) / Math.max(.3, n.y); P.slopeDir = damp(P.slopeDir, P.grounded ? clamp(along * mag, -.6, .7) : 0, 6, dt); if (P.grounded) v *= along > 0 ? 1 - .62 * sstep(.12, .75, along) : 1 + .08 * clamp(-along * 2, 0, 1);
+    if (auto) { wish.set(auto.x, 0, auto.z); v = auto.v; }
+    const along = g.floor ? 0 : -(n.x * wish.x + n.z * wish.z) / Math.max(.3, n.y); P.slopeDir = damp(P.slopeDir, P.grounded ? clamp(along * (auto ? .5 : mag), -.6, .7) : 0, 6, dt); if (P.grounded) v *= along > 0 ? 1 - .62 * sstep(.12, .75, along) : 1 + .08 * clamp(-along * 2, 0, 1);
     const vel = P.vel, tx = wish.x * v, tz = wish.z * v, slopeDeg = Math.acos(clamp(n.y, -1, 1)) * 57.2958;
     P.sliding = false;
     if (P.grounded) {
@@ -181,8 +186,12 @@ export async function createController(G) {
     const R = G.playRadius ?? 1950, r = Math.hypot(P.pos.x, P.pos.z); if (r > R) { P.pos.x *= R / r; P.pos.z *= R / r; if (!C._edge) { C._edge = 1; G.events.emit('edge', {}); } } else if (r < R - 20) C._edge = 0;
     // heading
     const sp = Math.hypot(vel.x, vel.z); let want = null, rate = 0; const strafe = input.aim || C.faceCam;
-    if (P.faceYaw != null) { want = P.faceYaw; rate = 4.5; } else if (strafe && free) { want = C.yaw; rate = 7; } else if (mag > .1 && P.grounded) { want = Math.atan2(wish.x, wish.z); rate = lerp(10, 5.5, sstep(1, 4.6, sp)); } else if (mag > .1) { want = Math.atan2(wish.x, wish.z); rate = 1.6; }
-    if (want != null) { const d = wrapPi(want - P.yaw), maxR = lerp(7.5, 3.8, sstep(1, 4.6, sp)); P.yaw = wrapPi(P.yaw + clamp(d * rate, -maxR, maxR) * dt * (Math.abs(d) < .001 ? 0 : 1)); }
+    if (P.faceYaw != null) { // a heavy body turning on purpose: critically damped, so it starts and stops softly
+      const d = wrapPi(P.faceYaw - P.yaw), w = 6.2, a = w * w * d - 2 * w * yawV; yawV = clamp(yawV + clamp(a, -22, 22) * dt, -3.4, 3.4); P.yaw = wrapPi(P.yaw + yawV * dt);
+    } else {
+      if (strafe && free) { want = C.yaw; rate = 7; } else if (mag > .1 && P.grounded) { want = Math.atan2(wish.x, wish.z); rate = lerp(10, 5.5, sstep(1, 4.6, sp)); } else if (mag > .1) { want = Math.atan2(wish.x, wish.z); rate = 1.6; }
+      const y0 = P.yaw; if (want != null) { const d = wrapPi(want - P.yaw), maxR = lerp(7.5, 3.8, sstep(1, 4.6, sp)); P.yaw = wrapPi(P.yaw + clamp(d * rate, -maxR, maxR) * dt * (Math.abs(d) < .001 ? 0 : 1)); } yawV = dt > 0 ? wrapPi(P.yaw - y0) / dt : 0;
+    }
     if (P.crouch !== (input.crouch && free)) { P.crouch = input.crouch && !P.carrying; if (!free) input.crouch = false; } if (sp > 1.4) input.crouch = false;
     P.move.speed = sp;
   }
@@ -210,41 +219,91 @@ export async function createController(G) {
   }
 
   // ================================================================ interaction
-  let cur = null, prog = 0, animOn = null, need = false, lastSent = null;
+  let cur = null, prog = 0, task = null, tail = null, need = false, lastSent = null; const T = createTasks(G, P); C.tasks = T;
   const itemPos = it => it.pos?.isVector3 ? it.pos : it.pos?.getWorldPosition ? it.pos.getWorldPosition(tmp2) : tmp2.set(...(Array.isArray(it.pos) ? it.pos : [it.pos.x, it.pos.y, it.pos.z]));
   const enabled = it => { const e = it.enabled; try { return typeof e === 'function' ? !!e() : e !== false; } catch { return false; } };
   const live = (it, k, d) => { const v = it[k]; try { return typeof v === 'function' ? v() : v ?? d; } catch { return d; } };
   let kept = null, latch = false, chain = { k: '', n: 0, t: 0 }; const kin = id => /\d$/.test(id) ? id.replace(/_?\d+$/, '') : '';
-  // Work is never lost by letting go: it waits a few seconds to be picked up. Long jobs carry on by themselves once started, until she walks off.
-  function cancelHold(done) { latch = false; kept = !done && cur && prog > .04 ? { id: cur.id, p: prog, t: 6 } : done ? null : kept; C.working = false; if (animOn) { const a = animOn; animOn = null; P.reach(null); if (a.stop && (!done || a.loop)) a.stop(); else if (done) P.softAct = P.action; /* a one-shot may finish after the hold; moving interrupts it */  } P.faceYaw = null; prog = 0; }
+  // Work is never lost by letting go: it waits a few seconds to be picked up. Long jobs carry on by themselves once started, until the player walks off.
+  function letGo(done) {
+    latch = false; kept = !done && cur && prog > .04 ? { id: cur.id, p: prog, t: 6 } : done ? null : kept; C.working = false; auto = null; const k = task; task = null; prog = 0; if (!k) return; P.faceYaw = null; T.quiet();
+    if (!done && k.shown) { k.shown = false; try { k.it.preview?.(false); } catch (e) { console.warn(e); } } if (!k.h) return;
+    if (done) P.softAct = P.action; /* the gesture finishes by itself; moving interrupts it */ else k.h.stop(); tail = k; k.over = 0; k.dropped = !done;
+  }
+  const vT = new V3(), rub = [0, 0];
+  /** the job from first glance to last touch: 'go' (turn, take the step) then 'do' (the clip). What it changes in the world waits for the clip to touch it. */
+  function begin(it, hold) {
+    const inst = hold <= .15, name = it.noAutoAnim && inst ? null : live(it, 'anim', null) || (inst ? null : 'interact'), rec = P.clips[name] || T.RECIPES[name] ? T.recipe(name, hold) : null, k = { it, hold, rec, phase: rec ? 'go' : 'do', t: 0, held: 0, wait: 0, stall: 0, last: 1e9, moving: Math.hypot(input.move.x, input.move.y) > .35, at: new V3(), yaw: P.yaw, rubs: 0, quick: hold < .8, tc: hold, p0: 0 };
+    if (kept?.id === it.id) { k.p0 = kept.p; kept = null; } if (!rec) return k;
+    const t = live(it, 'touch', null); k.at.copy(t ? vT.set(t.x, t.y, t.z) : itemPos(it)); const dx = P.pos.x - k.at.x, dz = P.pos.z - k.at.z, d = Math.hypot(dx, dz), face = rec.face !== 0 && it.face !== false && d > .15, st = it.stand ?? rec.stand ?? .6, spot = live(it, 'spot', null);
+    if (face) k.yaw = Math.atan2(-dx, -dz);
+    if ((rec.go !== 0 || it.go) && it.go !== false && face) { if (spot) k.goal = { x: spot.x, z: spot.z }; else if (d > st + .07 || d < st - .15) k.goal = { x: k.at.x + dx / d * st, z: k.at.z + dz / d * st }; if (spot) k.yaw = Math.atan2(k.at.x - spot.x, k.at.z - spot.z); }
+    return k;
+  }
+  function walkUp(k, dt) { // true once the boots are down where the hands will meet the work
+    k.wait += dt; P.faceYaw = k.yaw; auto = null;
+    if (k.goal) {
+      let gx = k.goal.x, gz = k.goal.z; const d = Math.hypot(gx - P.pos.x, gz - P.pos.z), r = live(k.it, 'around', null); let clear = true;
+      if (r) { const a0 = Math.atan2(P.pos.x - r.x, P.pos.z - r.z), a = wrapPi(Math.atan2(gx - r.x, gz - r.z) - a0); if (Math.abs(a) > .4) { const b = a0 + Math.sign(a) * .55; gx = r.x + Math.sin(b) * r.r; gz = r.z + Math.cos(b) * r.r; clear = false; } } // round the thing, not through it
+      const ex = gx - P.pos.x, ez = gz - P.pos.z, l = Math.hypot(ex, ez) || 1; k.stall = clear && d > k.last - .004 - .15 * dt ? k.stall + dt : 0; k.last = d;
+      if (d < .05 || (clear && k.stall > .2) || k.wait > (k.quick ? 1.1 : 4)) k.goal = null; else { auto = { x: ex / l, z: ez / l, v: clear ? clamp(d * 3.4 + .1, 0, 1.6) : 1.9 }; if (d > .7 || !clear) P.faceYaw = Math.atan2(ex, ez); return false; }
+      k.wait = Math.min(k.wait, 3.6); k.turn = 0;
+    }
+    k.turn = (k.turn ?? 0) + dt; return k.turn > .7 || (Math.abs(wrapPi(k.yaw - P.yaw)) < .2 && P.speed < .5);
+  }
+  function work(k) { // start the clip, fitted to what is left of the hold
+    k.phase = 'do'; k.t = 0; const plan = k.plan = T.plan(k.rec, Math.max(.05, k.hold * (1 - k.p0))); if (!plan) { k.rec = null; return; } k.tc = plan.tc; const f = k.rec.fade ?? [.25, .35];
+    k.h = P.play(plan.name, { layer: 'full', lock: true, loop: false, fadeIn: f[0], fadeOut: f[1], onEvent: nm => { T.touch(k, nm); G.events.emit('interactEvent', { id: k.it.id, event: nm, action: k.rec.name, item: k.it }); } });
+    if (k.rec.reach) { const s = Math.sin(P.yaw), c = Math.cos(P.yaw), d = Math.hypot(k.at.x - P.pos.x, k.at.z - P.pos.z), l = clamp(d, .42, .66); k.at.x = P.pos.x + s * l; k.at.z = P.pos.z + c * l; k.at.y = clamp(k.at.y, P.pos.y + .75, P.pos.y + 2.05); k.to = k.at.clone(); P.reach(k.to, 'R'); }
+  }
   function interact(dt) {
-    const able = P.enabled && C.enabled && !P.seated && !P.dead && P.grounded && !uiOpen() && !C.photoOn && !C.cineOn && (!P.busy || animOn || P.softAct); let best = null, bs = 1e9;
+    const able = P.enabled && C.enabled && !P.seated && !P.dead && P.grounded && !uiOpen() && !C.photoOn && !C.cineOn && (!P.busy || task || P.softAct); let best = null, bs = 1e9;
     if (able) {
       const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), cx = Math.sin(C.yaw), cz = Math.cos(C.yaw);
       for (const it of G.interactables) { if (!it || !it.pos) continue; const p = itemPos(it), dx = p.x - P.pos.x, dz = p.z - P.pos.z, d = Math.hypot(dx, dz), r = (it.radius ?? 1.6); if (d > r || Math.abs(p.y - P.pos.y) > 3.2 || !enabled(it)) continue; const k = d > .01 ? 1 / d : 0, face = (dx * fx + dz * fz) * k, look_ = (dx * cx + dz * cz) * k; if (d > .7 && face < -.25 && look_ < .3) continue; const s = d * (1.6 - .5 * face - .5 * look_) - (it === cur ? .35 : 0) - (it.priority || 0); if (s < bs) { bs = s; best = it; } }
     }
-    if (animOn && cur && (best !== cur)) { if (!G.interactables.includes(cur) || !enabled(cur) || !able) { cancelHold(); } else best = cur; }
-    if (best !== cur) { if (animOn) cancelHold(); cur = best; prog = 0; }
-    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null;
+    if (task && best !== cur) { if (!G.interactables.includes(cur) || !enabled(cur) || !able) letGo(); else best = cur; }
+    if (best !== cur) { if (task) letGo(); cur = best; prog = 0; }
+    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null; if (tail) { tail.over += dt; tail.t += dt; if (P.action !== tail.plan.name && !tail.dropped || tail.dropped && tail.over > .32) tail = null; }
     if (!input.interact) need = false;
     if (cur && (input.interact || latch) && !need) {
-      const hold = (+live(cur, 'hold', 0) || 0) * (chain.t > 0 && chain.k && kin(cur.id) === chain.k ? 1 - .12 * Math.min(3, chain.n) : 1), p = itemPos(cur); P.faceYaw = Math.atan2(p.x - P.pos.x, p.z - P.pos.z);
-      if (Math.hypot(input.move.x, input.move.y) > .35 && prog > 0) { cancelHold(); need = true; } // moving cancels
+      if (!task) { task = begin(cur, (+live(cur, 'hold', 0) || 0) * (chain.t > 0 && chain.k && kin(cur.id) === chain.k ? 1 - .12 * Math.min(3, chain.n) : 1)); tail = null; }
+      const k = task, mv = Math.hypot(input.move.x, input.move.y) > .35; if (!mv) k.moving = false; k.held += dt;
+      if (mv && (!k.moving || k.held > .4) && k.held > dt * 1.5) { letGo(); need = true; } // moving cancels, but a stride still in hand when the key went down does not
       else {
-        if (!animOn && hold > .15) { const a = live(cur, 'anim', null) || 'interact'; if (P.clips[a]) { const c = P.clips[a]; const lp = hold > c.dur * 1.25; const o = { full: true, lock: true, loop: c.loop || lp || undefined, onEvent: (nm) => G.events.emit('interactEvent', { id: cur?.id, event: nm, action: a }) }; if (!c.loop && !lp) o.speed = clamp(c.dur / hold, .8, 1.5); const h_ = P.play(a, o); animOn = { ...h_, loop: o.loop }; if (c.x.reach || /interact|wrench/.test(a)) P.reach(p.clone()); } else animOn = { stop() {}, loop: false }; }
-        if (!prog && kept?.id === cur.id) { prog = kept.p; kept = null; } prog += hold > 0 ? dt / hold : 1; C.working = true; if (hold > 1.1 && prog * hold > .5 && !latch) latch = true;
-        if (prog >= 1) { const it = cur; const inst = hold <= .15 ? live(it, 'anim', null) : null; cancelHold(true); need = true; { const k = kin(it.id); chain = { k, n: chain.t > 0 && chain.k === k ? chain.n + 1 : 1, t: 22 }; } if (inst && P.clips[inst] && !it.noAutoAnim && !P.busy) P.play(inst); try { it.onUse?.(it); } catch (e) { console.error('[use]', it.id, e); } G.events.emit('use', { id: it.id, item: it }); lastSent = null; }
+        C.working = true; if (k.held > Math.min(.5, k.hold)) latch = true;
+        if (k.phase === 'go' && walkUp(k, dt)) work(k);
+        else if (k.phase === 'do') {
+          k.t += dt; auto = null; const pl = k.plan, tc = Math.max(k.tc, 1e-3); prog = k.hold > .15 ? Math.min(.999, k.p0 + (1 - k.p0) * k.t / Math.max(tc * .98, .05)) : 0;
+          if (k.rec) {
+            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (pl.walk && k.t > pl.walk[0] && k.t < pl.walk[1]) auto = { x: Math.sin(P.yaw), z: Math.cos(P.yaw), v: pl.walk[2] };
+            if (pl.rub && k.to) { const [a, b, n] = pl.rub, u = clamp((k.t - a) / (b - a), 0, 1); rub[0] = rub[1] = 0; if (u > 0) { k.rec.stroke(u, n, rub); const e = Math.min(1, (k.t - a) / .15); rub[0] *= e; rub[1] *= e; const q = Math.floor(u * n) + 1; if (q > k.rubs && q <= n) { k.rubs = q; T.touch(k, 'rub'); } } k.to.set(k.at.x - Math.cos(P.yaw) * rub[0], k.at.y + rub[1], k.at.z + Math.sin(P.yaw) * rub[0]); }
+            if (!k.shown && k.it.preview && k.t >= tc * (k.it.previewAt ?? .5)) { k.shown = true; try { k.it.preview(true); } catch (e) { console.warn(e); } } T.follow();
+          }
+          if (k.t >= k.tc) { const it = cur; letGo(true); need = true; { const q = kin(it.id); chain = { k: q, n: chain.t > 0 && chain.k === q ? chain.n + 1 : 1, t: 22 }; } try { it.onUse?.(it); } catch (e) { console.error('[use]', it.id, e); } G.events.emit('use', { id: it.id, item: it }); lastSent = null; }
+        }
       }
-    } else if (prog > 0 || animOn) cancelHold();
+    } else if (task) letGo();
     // prompt: emitted whenever something the UI shows has changed
     const lab = cur ? live(cur, 'label', '') : null, sig = cur ? `${cur.id}|${lab}|${prog.toFixed(2)}|${latch}` : null;
     if (sig !== lastSent) { lastSent = sig; C.prompt = cur ? { item: cur, id: cur.id, label: lab, hold: +live(cur, 'hold', 0) || 0, progress: prog, latched: latch, kept: kept?.id === cur.id ? kept.p : 0, pos: itemPos(cur).clone() } : null; G.events.emit('prompt', C.prompt); }
   }
 
+  /** what is in the working hand right now: out as the arm starts to move, away again when it is back at the belt */
+  Object.defineProperties(C, { task: { get: () => task ?? tail }, tool: { get: () => { const k = task ?? tail; if (!k?.rec?.tool || !k.plan || k.phase !== 'do') return null; return k.t > .1 && (k.dropped ? k.over < .3 : k.t < k.plan.clip.dur - .12) ? k.rec.tool : null; } } });
+
   // ================================================================ camera
-  const piv = new V3(), pivS = new V3(), want = new V3(), dirv = new V3(), right = new V3(), look3 = new V3(), prevPiv = new V3(); let dist = 3.4, fov = 55, tr = 0, kickV = 0, kickX = 0, nT = 0, sx = .42, tight = 0, first = true, runK = 0, carK = 0, jetK = 0;
-  C.kick = k => { kickV -= 1.1 * k * C.shake; tr = Math.min(1, tr + .16 * k * C.shake); }; C.addTrauma = k => { tr = Math.min(1, tr + k * C.shake); };
-  const nz = (t, k) => Math.sin(t * 1.07 + k * 1.7) * .5 + Math.sin(t * 1.93 + k * 3.1) * .3 + Math.sin(t * 3.37 + k * 5.3) * .2;
+  const piv = new V3(), pivS = new V3(), want = new V3(), dirv = new V3(), right = new V3(), look3 = new V3(), prevPiv = new V3(); let dist = 3.4, fov = 55, tr = 0, kickV = 0, kickX = 0, nT = 0, sx = .42, tight = 0, first = true, runK = 0, carK = 0, jetK = 0, breathe = 0;
+  // Every knock has a cause and a side. It sets three springs moving (nod, turn, roll) and they ring down; a blow from the left throws the view to the right.
+  // Small steady doses (an engine, a landing) add up to a fine vertical tremble instead. Nothing here is random: the same blow always looks the same.
+  const sh = { n: 0, nv: 0, y: 0, yv: 0, r: 0, rv: 0 }, vS = new V3(); let gustW = 0;
+  const jolt = C.jolt = (k, from = null) => { k *= C.shake; let side = 0, ahead = 1; if (from) { vS.set(from.x - cam.position.x, 0, from.z - cam.position.z); const l = vS.length(); if (l > .01) { const e = cam.matrixWorld.elements; side = (vS.x * e[0] + vS.z * e[2]) / l; ahead = -(vS.x * e[8] + vS.z * e[10]) / l; } } sh.nv += k * (.55 + .25 * Math.max(0, ahead)); sh.yv -= k * .38 * side; sh.rv += k * .34 * side; };
+  C.kick = k => { kickV -= 1.1 * k * C.shake; }; C.addTrauma = (k, from) => { if (k < .05) tr = Math.min(1, tr + k * C.shake); else { jolt(k, from); tr = Math.min(1, tr + .35 * k * C.shake); } };
+  function shakeCam(dt) { // adds to the camera's own axes
+    tr = Math.max(0, tr - 1.5 * dt); const h = Math.min(dt, .05); for (const [p, q, w, z] of SPR) { sh[q] += (-w * w * sh[p] - 2 * z * w * sh[q]) * h; sh[p] += sh[q] * h; }
+    const t = tr * tr, buzz = Math.sin(nT * 58) * .0052 * t * (.75 + .25 * Math.sin(nT * 7.3)); cam.rotateX(-sh.n + buzz); cam.rotateY(sh.y); cam.rotateZ(sh.r + Math.sin(nT * 41) * .0024 * t);
+  } const SPR = [['n', 'nv', 13, .32], ['y', 'yv', 10, .38], ['r', 'rv', 8.5, .36]];
+  const nz = (t, k) => Math.sin(t * 1.07 + k * 1.7) * .6 + Math.sin(t * 1.93 + k * 3.1) * .4; // the slow drift of a camera held by hand, for the staged shots only
   /** how far along dir (unit) from p the camera can go. Terrain, floors' ceilings and colliders; ray vs inflated primitives */
   function castCam(p, d, max) {
     let t = max; const pad = .2;
@@ -269,7 +328,7 @@ export async function createController(G) {
     else if (sp > .8 && idleLook > 1.6 && P.enabled && !input.aim) { // drift back behind the player, stronger when steering sideways
       const d = wrapPi(P.yaw - C.yaw), k = Math.abs(d) > 2.4 ? 0 : .55 * sstep(.8, 3, sp); C.yaw = wrapPi(C.yaw + d * (1 - Math.exp(-k * dt))); const sl = P.slopeDir * .28; C.pitch = damp(C.pitch, .13 - sl, .5 * sstep(.8, 3, sp), dt); }
     P.look.yaw = C.yaw; P.look.pitch = clamp(C.pitch - .1, -.5, .6); P.look.w = P.dead ? 0 : 1;
-    tight = damp(tight, P.indoors ? 1 : 0, 3.5, dt); runK = damp(runK, sstep(3, 4.8, sp) * (P.grounded ? 1 : .8), 2.6, dt); carK = damp(carK, seat, 2.5, dt); const aim = C._aim = damp(C._aim ?? 0, input.aim ? 1 : 0, 8, dt), cr = C._cr = damp(C._cr ?? 0, P.crouch || /kneel|plant|ground|water/.test(P.action || '') ? 1 : 0, 3, dt);
+    tight = damp(tight, P.indoors ? 1 : 0, 3.5, dt); runK = damp(runK, sstep(3, 4.8, sp) * (P.grounded ? 1 : .8), 2.6, dt); carK = damp(carK, seat, 2.5, dt); const aim = C._aim = damp(C._aim ?? 0, input.aim ? 1 : 0, 8, dt), cr = C._cr = damp(C._cr ?? 0, P.crouch || /kneel|scoop|pickup|gather|stake|inspect|heave/.test(P.action || '') ? 1 : 0, 3, dt);
     // pivot: above the shoulder, vertically soft so the lope reads against the frame
     C.stepOff = damp(C.stepOff || 0, 0, 9, dt);
     piv.copy(P.pos); piv.y += lerp(1.46, 1.5, tight) - cr * .38 + (C.stepOff || 0); const h = P.rig.P[P.rig.hips * 3 + 1] - .9; piv.y += clamp(h, -.6, .2) * .22;
@@ -283,11 +342,12 @@ export async function createController(G) {
     const side = Math.sign(sx) || 1; tmp.copy(right).multiplyScalar(side); const sMax = castCam(pivS, tmp, Math.abs(sx) + .15) - .12; const off = side * Math.min(Math.abs(sx), Math.max(0, sMax));
     want.copy(pivS).addScaledVector(right, off); const dMax = castCam(want, dirv, dF); if (dMax < dist) dist = damp(dist, dMax, 26, dt); else dist = damp(dist, dMax, 3.2, dt); if (C._snap) { dist = dMax; C._snap = 0; } dist = Math.min(dist, dMax + .25);
     cam.position.copy(want).addScaledVector(dirv, dist);
-    // hand-held feel + landing kick
-    nT += dt; tr = Math.max(0, tr - 1.5 * dt); kickX += (-kickX * 160 - kickV * 15) * 0; { const w = 11, z = .5; kickV += (-w * w * kickX - 2 * z * w * kickV) * dt; kickX += kickV * dt; } const shake = tr * tr + (seat ? (ct?.shake || 0) * .5 : 0), storm = P.storm * .35, hh = (.0016 + .0016 * runK + storm * .006) * C.shake;
+    // landing dip, then what moves the view: breath when still, the gait when moving, gusts in a storm
+    nT += dt; { const w = 11, z = .5; kickV += (-w * w * kickX - 2 * z * w * kickV) * dt; kickX += kickV * dt; } tr = Math.max(tr, seat ? Math.sqrt((ct?.shake || 0) * .5) : 0);
     cam.position.y += kickX * .22; const gy = P.groundAt(cam.position.x, cam.position.z, P.pos.y, 1.2) + .16; if (cam.position.y < gy) cam.position.y = gy;
     look3.copy(want).addScaledVector(dirv, -6); cam.up.set(0, 1, 0); cam.lookAt(look3);
-    cam.rotateX(nz(nT * .9, 1) * hh * 1.2 + nz(nT * 17, 4) * shake * .028 + kickX * .02); cam.rotateY(nz(nT * .8, 2) * hh * 1.4 + nz(nT * 15, 5) * shake * .028); cam.rotateZ(nz(nT * .7, 3) * hh + nz(nT * 13, 6) * shake * .02 + clamp(-P.turnRate * .006, -.016, .016) * runK);
+    breathe += dt * lerp(.22, .5, P.exertion) * 6.283; const gw = (P.gaitWeight || 0) * (P.grounded ? 1 : .3) * (1 - carK), ph = P.phase * 6.283, q = C.shake, e_ = cam.matrixWorld.elements, wd = G.env?.wind, gust = P.storm > .02 && wd ? (wd.x * e_[0] + wd.z * e_[2]) * P.storm : 0; gustW = damp(gustW, gust, 1.8, dt); sh.rv += (gust - gustW) * .012 * q * dt;
+    shakeCam(dt); cam.rotateX(kickX * .02 + (Math.sin(breathe) * .0009 * (1 + 1.6 * P.exertion) * (1 - gw) + Math.cos(ph * 2) * .0011 * gw * (.5 + runK)) * q); cam.rotateY(Math.sin(ph) * .0010 * gw * (.4 + runK) * q); cam.rotateZ(Math.sin(ph) * .0011 * gw * (.4 + runK) * q - gustW * .0011 * q + clamp(-P.turnRate * .006, -.016, .016) * runK);
     fov = damp(fov, lerp(lerp(51, 58, tight), 45, aim) + runK * 6 + jetK * 5 + carK * (2 + 8 * (ct?.speed01 || 0)), 4, dt); setFov(fov + C.fovAdd);
     // fade out the suit when the camera is squeezed against it
     const near = cam.position.distanceTo(tmp.copy(pivS)) ; P.object.visible = !(near < .55 && !P.seated);
@@ -308,7 +368,7 @@ export async function createController(G) {
     let i = 0; while (i < K.length - 2 && c.t >= K[i + 1].t) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)]; let u = b.t > a.t ? clamp((c.t - a.t) / (b.t - a.t), 0, 1) : 0; const A = i > 0 && !a.cut ? K[i - 1] : a, B = i + 2 < K.length && !K[i + 2].cut ? K[i + 2] : b; if (b.cut) u = 0; if (c.ease && K.length === 2) u = u * u * (3 - 2 * u);
     [A, a, b, B].forEach((k, j) => { toW(k.pos, k.rel, kp[j]); toW(k.look, k.lookRel ?? k.rel, kl[j]); });
     for (const e of ['x', 'y', 'z']) { cam.position[e] = cr1(kp[0][e], kp[1][e], kp[2][e], kp[3][e], u); look3[e] = cr1(kl[0][e], kl[1][e], kl[2][e], kl[3][e], u); }
-    cam.up.set(0, 1, 0); cam.lookAt(look3); nT += dt; tr = Math.max(0, tr - 1.5 * dt); const hh = .0032 * c.hand * C.shake, s = tr * tr; cam.rotateX(nz(nT * .8, 1) * hh + nz(nT * 17, 4) * s * .03); cam.rotateY(nz(nT * .7, 2) * hh + nz(nT * 15, 5) * s * .03); cam.rotateZ((a.roll ?? 0) * (1 - u) + (b.roll ?? 0) * u + nz(nT * .6, 3) * hh * .6);
+    cam.up.set(0, 1, 0); cam.lookAt(look3); nT += dt; const hh = .0026 * c.hand * C.shake; shakeCam(dt); cam.rotateX(nz(nT * .8, 1) * hh); cam.rotateY(nz(nT * .7, 2) * hh); cam.rotateZ((a.roll ?? 0) * (1 - u) + (b.roll ?? 0) * u + nz(nT * .6, 3) * hh * .6);
     const f = lerp(a.fov ?? 45, b.fov ?? a.fov ?? 45, u); setFov(f); P.object.visible = cam.position.distanceToSquared(P.pos) < 62500; if (a.dof || b.dof) G.post?.set?.({ dof: { on: true, focus: cam.position.distanceTo(look3), aperture: a.dof ?? b.dof } });
   }
 
