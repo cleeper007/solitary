@@ -89,6 +89,7 @@ const MODULES = [
   ['terrain', './terrain.js', 'createTerrain', 'Unpacking Jezero Crater'],
   ['rocks', './rocks.js', 'createRocks', 'Scattering basalt'],
   ['world', './world.js', 'createWorld', 'Pressurising Cairn Station'],
+  ['flags', './flags.js', 'createFlags', 'Raising the colours'],
   ['fx', './fx.js', 'createFx', 'Kicking up dust'],
   ['player', './astronaut.js', 'createPlayer', 'Checking suit seals'],
   ['controller', './controller.js', 'createController', 'Calibrating boots'],
