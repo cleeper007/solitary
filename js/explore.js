@@ -119,7 +119,7 @@ export async function createExplore(G) {
 
   // ================================================================ jet pack: what it looks and sounds like
   const jet = { get fuel() { return G.controller?.jet?.fuel ?? 1; }, get on() { return !!G.controller?.jet?.on; } };
-  const plumeU = { uT: { value: 0 }, uK: { value: 0 }, uL: { value: 1 } }; let plumes = null, vents = [], dustE = null, jk = 0, was = false;
+  const plumeU = { uT: { value: 0 }, uK: { value: 0 }, uL: { value: 1 } }; let plumes = null, vents = [], dustE = null, jetA = 0, jk = 0, was = false;
   function buildJet() {
     const s = P()?.sockets?.back; if (!s || plumes) return; const N = 18, H = 7, L = 1.25, pos = [], uv = [], idx = [];
     for (const side of [-1, 1]) { const b = pos.length / 3; for (let j = 0; j <= H; j++) for (let i = 0; i <= N; i++) { const v = j / H, a = i / N * 6.2832, r = .016 + .17 * v ** .8; pos.push(side * (.15 + v * .16) + Math.cos(a) * r, -.34 - v * L, .06 - v * .22 + Math.sin(a) * r); uv.push(i / N * 3, v); } for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const o = b + j * (N + 1) + i; idx.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1); } }
@@ -136,7 +136,7 @@ export async function createExplore(G) {
     if (!plumes) buildJet(); const on = jet.on, p = P(); if (!p) return; if (on !== was) { was = on; if (on) { sfx('jet_start', { pos: p.pos, vol: .8 }); hintDone('jet'); } else if (jet.fuel <= .001) sfx('jet_empty', { pos: p.pos }); loop('jet', on, { vol: .8 }); }
     jk = damp(jk, on ? 1 : 0, on ? 16 : 11, dt); if (!plumes) return; plumes.visible = jk > .02; plumeU.uT.value += dt; plumeU.uK.value = jk * (.9 + .1 * Math.sin(plumeU.uT.value * 41)); plumeU.uL.value = lerp(.03, .9, Math.sqrt(clamp((G.sun?.dir?.y ?? 0) * 3, 0, 1)));
     const s = p.sockets.back; vents.forEach((v, i) => { v.on = on; if (!on) return; const k = i ? 1 : -1; s.localToWorld(v.pos.set(k * .17, -.45, .03)); v.dir.copy(s.localToWorld(wd.set(k * .3, -1.45, -.17)).sub(v.pos)).normalize(); v.vel.copy(p.vel); });
-    if (dustE) { const gyy = p.groundAt?.(p.pos.x, p.pos.z, p.pos.y, .3) ?? 0, hgt = p.pos.y - gyy, near = 1 - clamp(hgt / 4.5, 0, 1); dustE.on = on && near > 0 && p.surfaceAt(p.pos.x, p.pos.z) !== 'metal'; if (dustE.on) { const a = Math.random() * 6.283, v = 2.2 + 3 * near; dustE.pos.set(p.pos.x + Math.cos(a) * .35, gyy + .06, p.pos.z + Math.sin(a) * .35); dustE.vel.set(Math.cos(a) * v, .1, Math.sin(a) * v); dustE.rate = .7 + 2.2 * near; dustE.scale = .7 + .5 * near; } }
+    if (dustE) { const gyy = p.groundAt?.(p.pos.x, p.pos.z, p.pos.y, .3) ?? 0, hgt = p.pos.y - gyy, near = 1 - clamp(hgt / 4.5, 0, 1); dustE.on = on && near > 0 && p.surfaceAt(p.pos.x, p.pos.z) !== 'metal'; if (dustE.on) { jetA = (jetA + 2.39996) % 6.28319; const a = jetA, v = 2.2 + 3 * near; dustE.pos.set(p.pos.x + Math.cos(a) * .35, gyy + .06, p.pos.z + Math.sin(a) * .35); dustE.vel.set(Math.cos(a) * v, .1, Math.sin(a) * v); dustE.rate = .7 + 2.2 * near; dustE.scale = .7 + .5 * near; } }
   }
 
   // ================================================================ first-use hints: shown until the thing has been done once
