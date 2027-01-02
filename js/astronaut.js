@@ -253,7 +253,7 @@ export async function createPlayer(G) {
     }
     // A planted boot that no longer suits the stance is picked up and put back under the body. One at a time, worst first, the inside foot leading a turn.
     { const [L_, R_] = feet; if (L_.m !== STEP && R_.m !== STEP) { let b = null, bk = 1; const moving = P.gaitWeight > .5 || go > .3;
-      for (const f of feet) { if (f.m !== PLANT) continue; const o = f === L_ ? R_ : L_; if (o.m !== PLANT && moving) continue; const e = Math.hypot(f.lx - f.wx, f.lz - f.wz), a = Math.abs(wrapPi(f.ly - vis.yaw)), k = (e / (moving ? .2 + .07 * P.speed : isAct ? .07 : .085) + a / (moving ? 1.2 : .34)) * (turn * f.sg > .05 ? 1.25 : 1); if (k > bk) { bk = k; b = f; } }
+      for (const f of feet) { if (f.m !== PLANT) continue; const o = f === L_ ? R_ : L_; if (o.m !== PLANT && moving) continue; const e = Math.hypot(f.lx - f.wx, f.lz - f.wz), a = Math.abs(wrapPi(f.ly - vis.yaw)), k = (e / (moving ? .2 + .07 * P.speed : isAct ? .045 : .085) + a / (moving ? 1.2 : .34)) * (turn * f.sg > .05 ? 1.25 : 1); if (k > bk) { bk = k; b = f; } }
       if (b) beginStep(b, lerp(Math.abs(P.turnRate) > 1.5 ? .25 : .36, .27, clamp(Math.hypot(b.lx - b.wx, b.lz - b.wz) * 2.6 + P.speed / 2, 0, 1)), clamp(Math.hypot(b.lx - b.wx, b.lz - b.wz) * .22 + Math.abs(wrapPi(b.ly - vis.yaw)) * .05, .025, .075)); } }
     for (const f of feet) {
       let tx, tz, down = 0; f.lift = 0;
@@ -282,7 +282,7 @@ export async function createPlayer(G) {
       const nl = V(f.n.x * c - f.n.z * s, f.n.y, f.n.x * s + f.n.z * c), al = ikW * lerp(.35, 1, f.c), qAl = Q().slerp(Q().setFromUnitVectors(UP, nl), al);
       const up = V(0, clamp(rig.P[i + 1] - dy, 0, .3), 0); tgt.add(V().copy(up).applyQuaternion(qAl)).sub(up);
       const fw = Q().copy(qAl).multiply(qY).multiply(Q().fromArray(rig.W, f.foot * 4));
-      { const t = f.thigh * 3, over = Math.hypot(tgt.x - rig.P[t], tgt.y - rig.P[t + 1], tgt.z - rig.P[t + 2]) - legL * .98; if (over > 0 && f.m !== FREE) stretch = Math.max(stretch, Math.min(.12, over)); } // a boot left far behind pulls the hips down instead of hanging in the air
+      { const t = f.thigh * 3, over = Math.hypot(tgt.x - rig.P[t], tgt.y - rig.P[t + 1], tgt.z - rig.P[t + 2]) - legL * .992; if (over > 0 && f.m !== FREE) stretch = Math.max(stretch, Math.min(.12, over)); } // a boot left far behind pulls the hips down instead of hanging in the air
       ik2(f.thigh, f.shin, f.foot, tgt, FWDV, .05, ikW); fw.toArray(qa); rig.setModel(pose, f.foot, qa); rig.fkOne(pose, f.foot); rig.fkOne(pose, f.toe);
     }
   }
@@ -312,7 +312,7 @@ export async function createPlayer(G) {
   const spr = () => ({ x: 0, v: 0 }), S = { leanP: spr(), leanR: spr(), headP: spr(), headR: spr(), gazeY: spr(), gazeP: spr(), torso: spr(), swayX: spr(), swayR: spr() };
   const spring = (s, target, f, z, dt) => { const w = TAU * f, n = Math.max(1, Math.ceil(dt / .012)), h = dt / n; for (let i = 0; i < n; i++) { s.v += (w * w * (target - s.x) - 2 * z * w * s.v) * h; s.x += s.v * h; } return s.x; };
   let breath = .5, cold = 0, hunch = 0, prevHip = null, prevVy = 0; const E = new THREE.Euler();
-  const gz = { yaw: 0, pitch: 0, gy: 0, gp: 0, intent: false, cam: null, camP: 0 }; // where the visor is meant to point: world yaw and pitch, then eased
+  const gz = { yaw: 0, pitch: 0, gy: 0, gp: 0, intent: false, k: 0, cam: null, camP: 0 }; // where the visor is meant to point: world yaw and pitch, then eased
   const eq = (p, y, r) => { E.set(p, y, r, 'YXZ'); return qT.setFromEuler(E).toArray(qa); };
   function body(dt) {
     const full = actOpt && actOpt.layer === 'full' ? actW : 0, free = 1 - full, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
@@ -321,8 +321,8 @@ export async function createPlayer(G) {
     breath = (breath + dt * lerp(.24, .62, P.exertion) * (1 + cold * .25)) % 1000; const br = Math.sin(breath * TAU), ba = lerp(.6, 2.1, P.exertion) * (P.dead ? 0 : 1), stand = free * (1 - P.gaitWeight) * (P.grounded ? 1 : 0);
     // Turning starts at the visor: the head reaches the new direction first, the chest follows, the hips come last and the boots step round when they must.
     const wy = gazeYaw(), rel = wrapPi(wy - vis.yaw), far = Math.abs(rel), ty = clamp(rel, -1.3, 1.3) * (gz.intent ? 1 : 1 - sstep(1.75, 2.45, far)) * P.look.w * free * (P.action === 'wrist_check' || P.action === 'look_up' ? .15 : 1); // behind: give up and face front, smoothly, whichever side the camera passes
-    gz.gy = damp(gz.gy, ty, 11, dt); gz.gp = damp(gz.gp, P.look.w * free * clamp(gz.pitch, -.55, .5), 11, dt);
-    const gy = spring(S.gazeY, gz.gy, 1.5, 1, dt), lookP = spring(S.gazeP, gz.gp, 1.4, 1, dt), to = spring(S.torso, clamp(gz.gy, -.95, .95), .62, 1, dt), twist = to * (.3 + .06 * stand), head = clamp(gy * .84 - twist, -1, 1);
+    gz.k = damp(gz.k, gz.intent ? 1 : 0, 12, dt); gz.gy = damp(gz.gy, ty, 11 + 15 * gz.k, dt); gz.gp = damp(gz.gp, P.look.w * free * clamp(gz.pitch, -.55, .5), 11, dt);
+    const gy = spring(S.gazeY, gz.gy, 1.5 + 1.9 * gz.k, 1, dt), lookP = spring(S.gazeP, gz.gp, 1.4, 1, dt), to = spring(S.torso, clamp(gz.gy, -.95, .95), .62 + 1.1 * gz.k, 1, dt), twist = to * (.3 + .06 * stand), head = clamp(gy * .84 - twist, -1, 1);
     // weight goes over the leg on the side being looked at, or over the standing leg during a step
     const one = (feet[0].m === STEP ? -1 : 0) + (feet[1].m === STEP ? 1 : 0), sx = spring(S.swayX, (to * .03 + one * .028) * stand, 1.3, .9, dt), sr = spring(S.swayR, (to * 2.6 + one * 1.6) * stand, 1.3, .9, dt);
     // the helmet is heavy: it nods a beat after the chest is pushed up or down
@@ -346,7 +346,7 @@ export async function createPlayer(G) {
 
   // ---------- attention: what the visor is aimed at, and why
   // Order: whatever the body is about to do, then the player's own camera, then (after standing a moment with no input) something that matters nearby.
-  const at = { t: 0, left: 0, rest: 0, quiet: 0, k: '', p: new V3(), live: null, yaw: 0, pitch: 0, cd: {}, dust: null, by: 0 }; P.attention = at;
+  const at = { t: 0, left: 0, rest: 0, quiet: 0, k: '', p: new V3(), live: null, yaw: 0, pitch: 0, cd: {}, dust: null }; P.attention = at;
   function gazeYaw() {
     gz.intent = true; if (P.faceYaw != null && !P.seated) return P.faceYaw; const m = G.controller?.input?.move, cy = G.controller?.yaw; if (at.left > 0) return at.yaw;
     if (m && cy != null && P.grounded && !G.controller.input.aim && Math.hypot(m.x, m.y) > .1 && P.enabled && !P.busy) { const w = Math.atan2(Math.sin(cy) * m.y - Math.cos(cy) * m.x, Math.cos(cy) * m.y + Math.sin(cy) * m.x), d = wrapPi(w - P.yaw); if (Math.abs(d) > .12) return P.yaw + clamp(d, -1.3, 1.3); } // setting off: look where the next step goes
