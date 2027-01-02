@@ -128,7 +128,7 @@ function createCloth(size, NX, NY) {
   }
   const S = { P, Nn, out, index, uv, N, speed: 0 };
   // w = wind in flag space; push = [{x, y, z, r, vx, vy, vz, out}] in flag space; ball = the astronaut, when up there. f1, f2 = wave phases
-  S.step = (h, w, f1, f2, push, ball, heavy = .8) => {
+  S.step = (h, w, f1, f2, push, ball, heavy = .8, its = 9) => {
     normals(P); const U = Math.hypot(w.x, w.y, w.z), rip = U * (.10 * ss(2.4, 4.5, U) + .18 * ss(4, 22, U)), hh = h * h, ih = 1 / h, LX = size * FLY, k1 = TAU / 1.7, k2 = TAU / .92, keep = 1 - heavy * h; let top = 0;
     for (let i = 0; i < N; i++) {
       if (pin[i]) continue; const k = i * 3, x = P[k], y = P[k + 1], z = P[k + 2]; let dx = x - Q[k], dy = y - Q[k + 1], dz = z - Q[k + 2]; if (i >= W && i < N - W && i % W !== 0 && i % W !== NX) { const l = k - 3, r = k + 3, u = k - W3, d = k + W3, m = .3, o = m * .25, c = 1 - m; dx = dx * c + o * (P[l] - Q[l] + P[r] - Q[r] + P[u] - Q[u] + P[d] - Q[d]); dy = dy * c + o * (P[l + 1] - Q[l + 1] + P[r + 1] - Q[r + 1] + P[u + 1] - Q[u + 1] + P[d + 1] - Q[d + 1]); dz = dz * c + o * (P[l + 2] - Q[l + 2] + P[r + 2] - Q[r + 2] + P[u + 2] - Q[u + 2] + P[d + 2] - Q[d + 2]); } // neighbours share their motion: a coated cloth does not buzz
@@ -140,7 +140,7 @@ function createCloth(size, NX, NY) {
       Q[k] = x; Q[k + 1] = y; Q[k + 2] = z; P[k] = x + mx; P[k + 1] = y + my; P[k + 2] = z + mz;
     }
     if (ball.on) for (let i = 0; i < N; i++) { if (pin[i]) continue; const k = i * 3, x = P[k] - ball.x, y = (P[k + 1] - ball.y) * .55, z = P[k + 2] - ball.z, d = Math.sqrt(x * x + y * y + z * z); if (d < ball.r) { const m = (ball.r - d) / (d + 1e-4); P[k] += x * m; P[k + 1] += y * m / .55; P[k + 2] += z * m; } }
-    for (let it = 0; it < 9; it++) for (let n = 0; n < nC; n++) { const c = it & 1 ? nC - 1 - n : n, a = CA[c], b = CB[c], pa = pin[a], pb = pin[b]; if (pa && pb) continue; const i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], d = Math.sqrt(x * x + y * y + z * z) + 1e-9; if (CK[c] === .16 && d < CL[c] * 1.0 && d > CL[c] * .9) continue; const f = (d - CL[c]) / d * CK[c] * (pa || pb ? 2 : 1); if (!pa) { P[i] += x * f; P[i + 1] += y * f; P[i + 2] += z * f; } if (!pb) { P[j] -= x * f; P[j + 1] -= y * f; P[j + 2] -= z * f; } }
+    for (let it = 0; it < its; it++) for (let n = 0; n < nC; n++) { const c = it & 1 ? nC - 1 - n : n, a = CA[c], b = CB[c], pa = pin[a], pb = pin[b]; if (pa && pb) continue; const i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], d = Math.sqrt(x * x + y * y + z * z) + 1e-9; if (CK[c] === .16 && d < CL[c] * 1.0 && d > CL[c] * .9) continue; const f = (d - CL[c]) / d * CK[c] * (pa || pb ? 2 : 1); if (!pa) { P[i] += x * f; P[i + 1] += y * f; P[i + 2] += z * f; } if (!pb) { P[j] -= x * f; P[j + 1] -= y * f; P[j + 2] -= z * f; } }
     for (let i = 0; i < N * 3; i += 3) { const d = Math.abs(P[i] - Q[i]) + Math.abs(P[i + 1] - Q[i + 1]) + Math.abs(P[i + 2] - Q[i + 2]); if (d > top) top = d; } S.speed = top * ih;
   };
   S.blend = a => { for (let i = 0; i < N * 3; i++) out[i] = Q[i] + (P[i] - Q[i]) * a; normals(out); }; // drawn between two fixed steps, so the frame rate never shows
@@ -204,7 +204,8 @@ export async function createFlags(G) {
   const rest = { p: cloth.out.map(v => v / HERO.h), n: cloth.Nn.slice() };
   const geo = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(cloth.out, 3).setUsage(THREE.DynamicDrawUsage), aN = new THREE.BufferAttribute(cloth.Nn, 3).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', aP); geo.setAttribute('normal', aN); geo.setAttribute('uv', new THREE.BufferAttribute(cloth.uv, 2)); geo.setIndex(cloth.index);
   geo.boundingSphere = new THREE.Sphere(V(HERO.h * .95, -.7, 0), HERO.h * 1.5); const sheet = new THREE.Mesh(geo, clothMaterial(maps, HERO.h, U, false)); sheet.position.set(.045, HERO.top - .05, 0); sheet.castShadow = sheet.receiveShadow = true; sheet.userData.shadowCascades = 7; sheet.name = 'flag_cloth'; hero.add(sheet);
-  G.colliders?.push({ type: 'cyl', x: HERO.x, z: HERO.z, r: .72, y0: gy - 1, y1: gy + 2.2, seeThrough: true, flag: true }, { type: 'cyl', x: HERO.x, z: HERO.z, r: .1, y0: gy + 2.2, y1: gy + HERO.top, seeThrough: true, flag: true }); // inside the stays, then just the pole
+  G.colliders?.push({ type: 'cyl', x: HERO.x, z: HERO.z, r: .29, y0: gy - 1, y1: gy + 2.2, seeThrough: true, flag: true }, { type: 'cyl', x: HERO.x, z: HERO.z, r: .1, y0: gy + 2.2, y1: gy + HERO.top, seeThrough: true, flag: true }); // the pole and its legs. All thinner than .3: the controller lets jets land on anything wider, and there is only air between the stays
+  for (let i = 0; i < 3; i++) { const a = .55 + i * TAU / 3, x = Math.cos(a) * .85, z = Math.sin(a) * .85; G.colliders?.push({ type: 'cyl', x: HERO.x + x * cs - z * sn, z: HERO.z + x * sn + z * cs, r: .2, y0: gy - 1, y1: gy + 1, seeThrough: true, flag: true }); } // and the pegs
 
   // ---------- the ring
   const spots = RING.map(([x, z, t], i) => ({ x, z, y: hy(x, z), a: HEAD + t, s: (i % 2 ? -1 : 1) * (.35 + .6 * ((i * .618) % 1)) })), n = spots.length, o4 = new THREE.Object3D();
@@ -216,7 +217,7 @@ export async function createFlags(G) {
   group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); G.scene.add(group);
 
   // ---------- what moves them
-  const wind = V(0, 0, 0), local = V(0, 0, 0), slept = V(0, 0, 0), H = 1 / 60, S = [0, 1].map(() => ({ x: 0, y: 0, z: 0, r: 1, vx: 0, vy: 0, vz: 0, out: 0, amp: 0 })); let acc = 0, f1 = 0, f2 = 0, quiet = 0, asleep = false, first = true, moved = false;
+  const wind = V(0, 0, 0), local = V(0, 0, 0), slept = V(0, 0, 0), H = 1 / 60, S = [0, 1].map(() => ({ x: 0, y: 0, z: 0, r: 1, vx: 0, vy: 0, vz: 0, out: 0, amp: 0 })); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), seen = new THREE.Sphere(V(HERO.x + 1.5, gy + 3, HERO.z), 7); let acc = 0, f1 = 0, f2 = 0, quiet = 0, asleep = false, first = true, moved = false;
   const toLocal = (o, x, y, z) => { const dx = x - HERO.x, dz = z - HERO.z; o.x = dx * cs + dz * sn - .045; o.y = y - gy - HERO.top + .05; o.z = -dx * sn + dz * cs; };
   function push(i, pos, vx, vy, vz, out, r, dt) { // moving air dragged along by a body, and what a jet throws out sideways
     const s = S[i], k = 1 - Math.exp(-5 * dt), a = U.uPP.value[i], b = U.uPV.value[i]; if (!pos) { vx = vy = vz = out = 0; } else { toLocal(s, pos.x, pos.y, pos.z); a.set(pos.x, pos.y, pos.z, r); s.r = r; }
@@ -231,10 +232,11 @@ export async function createFlags(G) {
       const jk = G.controller?.jet?.k ?? 0, out = P?.pos && !P.indoors && !P.seated; if (out) { src.copy(P.pos); src.y += 1; } push(0, out ? src : null, (P?.vel?.x ?? 0) * .9, jk * -2, (P?.vel?.z ?? 0) * .9, jk * 11, lerp(1.7, 3.2, clamp(jk)), dt);
       const R = G.rover, rs = R?.pos && Math.abs(R.speed ?? 0) > .3; if (rs) { src.copy(R.pos); src.y += 1.2; } push(1, rs ? src : null, (R?.vel?.x ?? 0) * .8, 0, (R?.vel?.z ?? 0) * .8, Math.abs(R?.speed ?? 0) * .25, 3, dt);
       const c = G.camera?.position, d = c ? Math.hypot(c.x - HERO.x, c.z - HERO.z) : 0; if (d > 170 && !first) return; // a speck from here
+      if (!first && d > 9) { fr.setFromProjectionMatrix(pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse)); if (!fr.intersectsSphere(seen)) return; } // nobody is looking at it or at its shadow: hold the cloth where it is
       { const q = U.uW.value; local.set(q.x * cs + q.z * sn, 0, -q.x * sn + q.z * cs); }; ball.on = !!out && S[0].y > -HERO.h - 2.2 && Math.hypot(S[0].x - 1.6, S[0].z) < 4; if (ball.on) { ball.x = S[0].x; ball.y = S[0].y; ball.z = S[0].z; }
       if (asleep) { if (S[0].amp + S[1].amp > .4 && Math.min(Math.hypot(S[0].x, S[0].z), Math.hypot(S[1].x, S[1].z)) < 7 || ball.on || local.distanceToSquared(slept) > .35) asleep = false; else return; }
       if (first) { first = false; for (let i = 0; i < 150; i++) cloth.step(H, local, f1, f2, S, ball, 1.2); } // already flying when first seen
-      acc = Math.min(acc + dt, .05); moved = false; while (acc >= H) { acc -= H; cloth.step(H, local, f1, f2, S, ball); moved = true; }
+      acc = Math.min(acc + dt, .05); moved = false; while (acc >= H) { acc -= H; cloth.step(H, local, f1, f2, S, ball, .8, d < 32 ? 9 : 5); /* a third of the pixels, half the work */ moved = true; }
       cloth.blend(acc / H); aP.needsUpdate = aN.needsUpdate = true;
       if (moved) { quiet = cloth.speed < .006 ? quiet + dt : 0; if (quiet > 1.5) { asleep = true; quiet = 0; slept.copy(local); } }
     } };
