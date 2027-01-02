@@ -163,7 +163,7 @@ const CELL = { flag: [8, 1576, 882, 2036], states: [900, 1576, 2000, 1700], nasa
 const MARKS = {
   'models/rover.glb': [['', 'flag', -.13, 1.077, .8485, 0, .20, .105, 0, -.19]],
   'models/wayfarer.glb': [['', 'flag', 0, 7.94, 0, 75, 1.18, .62, 2.70], ['', 'flag', 0, 7.94, 0, -75, 1.18, .62, 2.70], ['', 'flag', 0, 7.94, 0, 180, 1.18, .62, 2.70], ...[120, -120].map(a => ['', 'states', 0, 7.94, 0, a, 2.3, .26, 2.70]), ['', 'nasa', 0, 7.94, 0, -32, 1.1, .33, 2.70]],
-  'models/props_kit.glb': [['crate', 'flag', .29, .225, .2795, 0, .145, .0763], ['crate', 'flag', -.24, .25, -.2795, 180, .145, .0763], ['cargo_pod', 'flag', 0, .97, 0, 180, .62, .326, 1.03]],
+  'models/props_kit.glb': [['crate', 'flag', .29, .225, .2795, 0, .145, .0763], ['crate', 'flag', -.29, .25, -.2795, 180, .145, .0763], ['cargo_pod', 'flag', 0, .97, 0, 180, .62, .326, 1.03]],
 };
 function addMarks(scene, path) {
   const mat = new THREE.MeshStandardMaterial({ name: 'decal' });

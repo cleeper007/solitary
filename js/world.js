@@ -152,7 +152,7 @@ const F_LIGHT_INT = /* glsl */`
 `;
 
 /* ------------------------------------------------------------------ livery ------------------------------------------------ */
-// The kit was modelled with teal accents and a cream hull. Repaint the vertex colours once at load: teal to NASA blue, outside cream to white.
+// The kit was modelled with teal accents and a cream hull. Repaint the vertex colours once at load: teal to the navy of the suit (#1b2c5c), outside cream to white.
 function livery(src) {
   const seen = new Set(), SKIP = /^plant_/, PALE = /^(solid|panelE|membrane|panelP)$/;
   for (const n of src.children) if (!SKIP.test(n.name)) n.traverse(o => {
@@ -160,7 +160,7 @@ function livery(src) {
     const mn = o.material.name, glowing = mn === 'glow', pale = !INT.test(n.name) && PALE.test(mn) && n.name !== 'pad';
     for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2];
       if (glowing) { if (r > 135 && r < 200 && g > 235 && b > 210) { a[i] = r + 52; a[i + 1] = 226; a[i + 2] = 255; } continue; } // mint light strips to cool white, status lamps stay green
-      const m = Math.abs(g - b) < 34 ? clamp((Math.min(g, b) - r) / 79) : 0; if (m > .12) { a[i] = r - 4 * m; a[i + 1] = g - 37 * m; a[i + 2] = b + 19 * m; }
+      const m = Math.abs(g - b) < 34 ? clamp((Math.min(g, b) - r) / 79) : 0; if (m > .12) { a[i] = r + 12 * m; a[i + 1] = g - 50 * m; a[i + 2] = b - 7 * m; }
       else if (pale && r > 145 && r >= g && g >= b && r - b > 5 && r - b < 40) { a[i] = Math.min(250, r * 1.03); a[i + 1] = Math.min(249, g * 1.05); a[i + 2] = Math.min(246, b * 1.095); } }
   });
 }
@@ -192,9 +192,9 @@ function markings(groups, M, root) {
   for (const [ax, c, s, u, w] of [['z', 2.5, 1, -9.08, 6.4], ['z', -2.5, -1, -9.08, 6.4], ['x', -12.3, -1, 0, 4.9]]) stripe.push(flat('red', ax, c, s, u, w, 2.785, 2.835));
   // under the soot and the rust, over the panels
   build('usa_hull', of('ext_main', 'panelE'), [...stripe, ring('flag', 27, 13.5, 1.50, 2.10), ring('flag', 197.4, 12, 2.06, 2.595), dome('nasa', 0, 60, 3.05, 4.25), flat('flag', 'x', -1.55, -1, 5.60, 1.10, 1.86, 2.44), flat('flag', 'x', -12.3, -1, -1.52, 1.10, 1.95, 2.53), flat('states', 'z', -2.5, -1, -7.75, 3.0, 2.28, 2.65)], M.usa, .5);
-  build('usa_greenhouse', of('ext_gh', 'membrane', 'solid'), [arch('flag', 1, 8.65, 3.04, 36, 68), arch('states', 1, 14.3, 7.6, 43, 62), arch('flag', -1, 16.7, 3.04, 36, 68), arch('nasa', -1, 9.3, 3.9, 39, 63), flat('flag', 'x', 18.45, 1, 0, .70, 2.90, 3.268)], M.usa, 2.5);
+  build('usa_greenhouse', of('ext_gh', 'membrane', 'solid'), [arch('flag', 1, 8.65, 3.04, 36, 68), arch('states', 1, 14.3, 7.6, 43, 62), arch('flag', -1, 16.7, 3.04, 36, 68), arch('nasa', -1, 9.3, 3.9, 39, 63), flat('flag', 'x', 18.45, 1, 0, .70, 2.90, 3.268)], M.usaG, 2.5);
   const inn = g => of(g, 'panelI', 'solidL');
-  build('usa_hab', inn('int_hab'), [ring('cloth', 157, 11.3, 2.13, 2.60, 4.52, -1), ring('place', 215, 5.8, 1.78, 2.42, 4.52, -1), flat('list', 'x', -1.3, 1, 6.95, .37, 1.60, 2.25), flat('patch', 'x', -1.3, 1, 6.05, .42, 1.75, 2.17)], M.usaI, 1, groups.int_hab, true);
+  build('usa_hab', inn('int_hab'), [ring('cloth', 157, 11.3, 2.13, 2.60, 4.52, -1), ring('place', 215, 5.8, 1.78, 2.42, 4.52, -1), flat('list', 'x', -1.3, 1, 7.11, .37, 1.60, 2.25), flat('patch', 'x', -1.3, 1, 6.05, .42, 1.75, 2.17)], M.usaI, 1, groups.int_hab, true);
   build('usa_ws', inn('int_ws'), [flat('next', 'x', -6, -1, 1.26, .36, 1.75, 2.254), flat('cloth', 'x', -12, 1, -1.5, .80, 2.15, 2.57)], M.usaI, 1, groups.int_ws, true);
   build('usa_gh', inn('int_gh'), [flat('cloth', 'x', 18.34, -1, 1.05, .80, 2.0, 2.42), flat('patch', 'x', 18.34, -1, -1.05, .50, 1.95, 2.45)], M.usaI, 1, groups.int_gh, true);
 }
@@ -261,9 +261,10 @@ export async function createWorld(G) {
   };
   M.solar.onBeforeCompile = (orig => s => { orig(s); s.fragmentShader = s.fragmentShader.replace('float sPaint', 'sCol = vec3(1.0); sR = 0.16 + 0.10 * sDet.g; sMt = 0.0; float sPaint'); })(M.solar.onBeforeCompile);
   // decals: rgb over the wall, alpha blended; _m.y carries opacity
-  const decal = (inside, tC = dec, tag = '', more = []) => { const m = sMat('decal' + (inside ? 'I' : 'E') + tag, [...(inside ? N : E), 'S_UV', 'S_NOWEAR', ...more], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { tC });
+  const decal = (inside, tC = dec, tag = '', more = [], frag = '') => { const m = sMat('decal' + (inside ? 'I' : 'E') + tag, [...(inside ? N : E), 'S_UV', 'S_NOWEAR', ...more], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { tC, frag });
     const o = m.onBeforeCompile; m.onBeforeCompile = s => { o(s); s.fragmentShader = s.fragmentShader.replace('uniform sampler2D tDetail;', 'uniform sampler2D tDetail; uniform sampler2D tC;').replace('float sPaint', 'vec4 dcl = texture2D(tC, vSUv); sCol *= dcl.rgb; diffuseColor.a *= dcl.a * sMt; sMt = 0.0; float sPaint'); }; return m; };
   M.decal = decal(false); M.decalI = decal(true); M.usa = decal(false, usa, 'U'); M.usaI = decal(true, usa, 'U', ['S_LMAP']);
+  M.usaG = decal(false, usa, 'G', [], 'totalEmissiveRadiance += dcl.rgb * uGrow * uGlow[3] * 0.10 * (1.0 - sDustA);'); // ink on lit cloth: the grow lamps shine through it at night
   // ground sheets fade into the terrain: noise-eaten alpha from the edge attribute
   const ground = (name, alpha) => { const m = sMat(name, [...E, 'S_SOIL', 'S_NOWEAR'], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { normal: `normal = sBump(normal, -vViewPosition, sTri(1.6).g, 0.03);` });
     const o = m.onBeforeCompile; m.onBeforeCompile = s => { o(s); s.fragmentShader = s.fragmentShader.replace('float sPaint', alpha + '\nfloat sPaint').replace('diffuseColor.rgb *= sCol;', 'diffuseColor.rgb *= sCol * gK;'); }; return m; };
