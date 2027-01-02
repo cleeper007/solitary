@@ -232,10 +232,11 @@ export async function createController(G) {
   }
   const vT = new V3(), rub = [0, 0];
   /** the job from first glance to last touch: 'go' (turn, take the step) then 'do' (the clip). What it changes in the world waits for the clip to touch it. */
+  const STAND = { grandad: 1.15, grandad_wake: 1.3 }; // things with a body around their marker
   function begin(it, hold) {
     const inst = hold <= .15, name = it.noAutoAnim && inst ? null : live(it, 'anim', null) || (inst ? null : 'interact'), rec = P.clips[name] || T.RECIPES[name] ? T.recipe(name, hold) : null, k = { it, hold, rec, phase: rec ? 'go' : 'do', t: 0, held: 0, wait: 0, stall: 0, last: 1e9, moving: Math.hypot(input.move.x, input.move.y) > .35, at: new V3(), yaw: P.yaw, rubs: 0, quick: hold < .8, tc: hold, p0: 0 };
     if (kept?.id === it.id) { k.p0 = kept.p; kept = null; } if (!rec) return k;
-    const t = live(it, 'touch', null); k.at.copy(t ? vT.set(t.x, t.y, t.z) : itemPos(it)); const dx = P.pos.x - k.at.x, dz = P.pos.z - k.at.z, d = Math.hypot(dx, dz), face = rec.face !== 0 && it.face !== false && d > .15, st = it.stand ?? rec.stand ?? .6, spot = live(it, 'spot', null);
+    const t = live(it, 'touch', null); k.at.copy(t ? vT.set(t.x, t.y, t.z) : itemPos(it)); const dx = P.pos.x - k.at.x, dz = P.pos.z - k.at.z, d = Math.hypot(dx, dz), face = rec.face !== 0 && it.face !== false && d > .15, st = it.stand ?? STAND[it.id] ?? rec.stand ?? .6, spot = live(it, 'spot', null);
     if (face) k.yaw = Math.atan2(-dx, -dz);
     if ((rec.go !== 0 || it.go) && it.go !== false && face) { if (spot) k.goal = { x: spot.x, z: spot.z }; else if (d > st + .07 || d < st - .15) k.goal = { x: k.at.x + dx / d * st, z: k.at.z + dz / d * st }; if (spot) k.yaw = Math.atan2(k.at.x - spot.x, k.at.z - spot.z); }
     return k;

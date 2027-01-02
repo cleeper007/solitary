@@ -52,7 +52,7 @@ export async function createSetpieces(G, U) {
       const pl = at(.95, -.5); mesh(cyl(.24, .26, .05, 32), mat.ti, pl.x, pl.y + .03, pl.z, g); mesh(cyl(.07, .07, .42), mat.dark, pl.x, pl.y + .26, pl.z, g);
       const add = (n, dx, dz, y, yaw) => { const o = spawn(n); if (o) { put(o, s.x + dx, s.z + dz, { y, yaw }); g.add(o); } return o; }; const bx = add('crate', -1.5, .9, -.03, .8), lid = node(bx, 'crate_lid'); if (lid) lid.rotation.x = -1.9; cells = []; for (let i = 0; i < 3; i++) { const o = add('battery_cell', -.95 + i * .2, 1.25 + (i % 2) * .16, 0, i * 2); if (o) cells.push(o); } add('cable_spool', 1.1, .8, 0, .3);
       const run = [hub.clone().add(v(.12, .02, .05)), at(.35, .3).add(v(0, .03, 0))]; for (let k = 1; k < 13; k++) { const d = k * 3.4 + 1, w = Math.sin(k * 1.7) * .7; run.push(at(dir.x * d - dir.z * w, dir.z * d + dir.x * w).add(v(0, .025, 0))); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 120, .013, 5), mat.dark, 0, 0, 0, g);
-      group.add(g); G.colliders?.push({ type: 'cyl', x: s.x, z: s.z, r: .55, y0: c.y - 1, y1: c.y + 1.4 }); }
+      group.add(g); G.colliders?.push({ type: 'cyl', x: s.x, z: s.z, r: .4, y0: c.y - 1, y1: c.y + 1.4 }); }
     relay = build('relay_deployed'); put(relay, site.relaySite.x, site.relaySite.z, { tilt: false, yaw: 0 }); group.add(relay);
   }
   let relayYaw = 0;
@@ -100,7 +100,7 @@ export async function createSetpieces(G, U) {
 
   let t = 0, jet = null; const gp = v(0, 0, 0), gd = v(0, 0, 0);
   // doors swing as heavy things do: slow to start, soft to stop
-  const swing = (o, ax, to, dt, w = 2.1) => { if (!o) return; const v0 = o.userData.v ?? 0, x = o.rotation[ax]; if (Math.abs(to - x) < .001 && Math.abs(v0) < .001) return; const a = w * w * (to - x) - 2 * w * v0; o.userData.v = v0 + a * dt; o.rotation[ax] = x + o.userData.v * dt; };
+  const swing = (o, ax, to, dt, w = 2.1) => { if (!o) return; const v0 = o.userData.v ?? 0, x = o.rotation[ax]; if (Math.abs(to - x) < .001 && Math.abs(v0) < .001) return; const a = w * w * (to - x) - 2 * w * v0; o.userData.v = v0 + a * dt; o.rotation[ax] = x + o.userData.v * dt; if (!o.matrixAutoUpdate) { o.updateMatrix(); o.updateMatrixWorld(true); } }; // the pods are frozen in place, so a moving door says so itself
   const doors = dt => { const st = M().state, pl = G.props?.placed; dt = Math.min(dt, .05); if (pl) for (let i = 0; i < 3; i++) swing(node(pl['pod_' + i], 'pod_door'), 'y', st.pods[i] ? 2 : 0, dt); if (items.pantry) swing(node(items.pantry, 'crate_lid'), 'x', st.flags.pantry === 2 ? -1.9 : 0, dt); if (ship?.visible) swing(G.props?.wayfarerNodes?.hatch ?? node(ship, 'hatch'), 'y', st.flags.landed && st.landing == null | st.landing > 5 ? -1.8 : 0, dt, .9); };
 
   // ------------------------------------------------------------------ what is in the working hand. controller.js says which tool and when: out at the belt, back at the belt
@@ -122,9 +122,9 @@ export async function createSetpieces(G, U) {
   const clearSpot = (i, o) => { const c = M().clearOf(i); return put(o, c.x, c.z, { y: .02, yaw: 1 + i * 2.1 }); };
   G.events.on('interactEvent', e => {
     const id = e.id ?? ''; if (!built) return; if (e.event === 'grab') { if (/^debris_/.test(id)) grab(items[id], id, { ahead: .3 }); else if (id === 'sounder_cell') { const o = cells.find(c => c.visible); if (o) o.visible = false; } else if (e.action === 'load') { const o = sack ??= build('clay_bag'), p = G.player; group.add(o); o.position.set(p.pos.x + Math.sin(p.yaw) * .42, p.pos.y, p.pos.z + Math.cos(p.yaw) * .42); o.quaternion.identity(); grab(o, id, { ahead: .1, sag: .3, drop: 'hide' }); } }
-    if (e.event === 'hit' && pegged != null) { const o = items['beacon_' + pegged]; if (o) o.position.y -= .05; } });
+    if (e.event === 'hit' && pegged != null) { const o = items['beacon_' + pegged]; if (o) o.position.y -= .1; } });
   G.events.on('preview', e => {
-    if (!built) return; if (/^beacon_/.test(e.id)) { const i = +e.id.slice(7), o = items[e.id]; pegged = e.on ? i : null; if (o) { o.visible = e.on; o.position.y = gy(o.position.x, o.position.z) + (e.on ? .1 : 0); } }
+    if (!built) return; if (/^beacon_/.test(e.id)) { const i = +e.id.slice(7), o = items[e.id]; pegged = e.on ? i : null; if (o) { o.visible = e.on; o.position.y = gy(o.position.x, o.position.z) + (e.on ? .2 : 0); } }
     if (e.id === 'relay_site') { if (e.on && pack && packOff) { const a = pack.getWorldPosition(v(0, 0, 0)), q = pack.getWorldQuaternion(new THREE.Quaternion()); packOff(); packOff = null; group.attach(pack); const s = M().site.relaySite; fly.push({ o: pack, a, b: v(s.x, gy(s.x, s.z) + .46, s.z), q, q1: new THREE.Quaternion().setFromAxisAngle(Y, G.player.yaw), t: 0, T: .7, up: .12, spin: 0 }); packDown = 1; } else { packDown = null; P.sync(); } } });
   G.events.on('use', d => {
     const id = d?.id ?? ''; if (!built) return;
