@@ -1,7 +1,7 @@
 // The surface species. Nothing here exists until the first knock. See docs/DESIGN.md and lore.js (SPECIES, SIGNALS).
 // life_kit.js: materials. life_lanterns.js, life_threads.js, life_skimmers.js: shape and behaviour of each.
 import * as THREE from 'three';
-import { shared, damp, aimLamps } from './life_kit.js';
+import { shared, damp, aimLamps, blowWind } from './life_kit.js';
 import { createLanterns } from './life_lanterns.js';
 import { createThreads } from './life_threads.js';
 import { createSkimmers } from './life_skimmers.js';
@@ -39,7 +39,7 @@ export async function createLife(G) {
       if ((t -= dt) < 0 || dt === 0) { t = .5; sync(); } for (const k in sent) if (sent[k] > 0) sent[k] -= dt;
       const P = G.player; if (!P) return; shared.uT.value += dt; const u = shared.uT.value, H = G.post?.size?.[1] || G.renderer.domElement.height || 720; shared.uPx.value = 2 * Math.tan(G.camera.fov * .00872665) / H;
       { const e = G.env, k = e?.skyColor ? 1 : 0, sun = Math.max(0, G.sun?.dir?.y ?? 0), c = e?.sunColor, f = (a, s, m) => Math.max(.0012, ((k ? a : .01) * (1 + 2.2 * (e?.night ?? 0)) + (c ? s : 0) * sun * .32) * m); shared.uAmb.value.set(f(e?.skyColor?.r, c?.r, .20), f(e?.skyColor?.g, c?.g, .20), f(e?.skyColor?.b, c?.b, .20)); if (c) shared.uSunE.value.copy(c); } // what the ground roughly radiates
-      aimLamps(G); lanterns.update(dt, on, P); threads.update(dt, on, P); skimmers.update(dt, on, P, u); if (dt <= 0) return;
+      aimLamps(G); blowWind(G, dt); lanterns.update(dt, on, P); threads.update(dt, on, P); skimmers.update(dt, on, P, u); if (dt <= 0) return;
       if (lanterns.progress >= lanterns.L.time) record('lantern', lanterns.nearest(P.pos));
       if (skimmers.progress >= skimmers.K.hold) record('skimmer', skimmers.nearest(P.pos));
       const night = THREE.MathUtils.clamp(.25 - (G.sun?.elevation ?? .5) * 3, 0, 1), fx = P.pos.x + Math.sin(P.yaw) * 1.5, fz = P.pos.z + Math.cos(P.yaw) * 1.5;

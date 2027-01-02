@@ -150,8 +150,8 @@ export function caveMaterial(G, U, salt) {
     s.fragmentShader = s.fragmentShader.replace('void main() {', LIGHT_GLSL + /* glsl */`
       varying vec4 vL; varying vec3 vM, vW, vNw; uniform mediump sampler2DArray uGC, uGN; vec3 hxN, hxE, hxA; float hxR, hxO;
       vec2 h22(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.xx + p.yx) * p.yx + p.xy * 0.37); }
-      vec3 colony(vec2 p, float dens) { // round colonies of every size, each with its own slow beat
-        vec2 i = floor(p), f = fract(p); vec3 c = vec3(0.0); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), h = h22(i + g), o = g + 0.15 + 0.7 * h - f; float r = (0.10 + 0.34 * h.x * h.y) * dens, d = length(o) / max(r, 1e-3); float b = 0.55 + 0.45 * sin(uTime * (0.35 + h.y * 0.6) + h.x * 40.0); c += vec3(exp(-d * d * 2.2) * b, smoothstep(0.35, 0.0, abs(d - 0.8)) * 0.5 * b, h.x * exp(-d)); } return c; }
+      vec3 colony(vec2 p, float dens) { // round colonies of every size. They brighten in turn, a slow tide of light along the wall
+        vec2 i = floor(p), f = fract(p); vec3 c = vec3(0.0); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), h = h22(i + g), o = g + 0.15 + 0.7 * h - f; float r = (0.10 + 0.34 * h.x * h.y) * dens, d = length(o) / max(r, 1e-3); float b = 0.55 + 0.45 * sin(uTime * 0.55 - dot(i + g, vec2(0.16, 0.11)) + h.x * 1.1); c += vec3(exp(-d * d * 2.2) * b, smoothstep(0.35, 0.0, abs(d - 0.8)) * 0.5 * b, h.x * exp(-d)); } return c; }
       void rockShade() {
         vec3 N = normalize(vNw), P = vW; vec3 b = pow(abs(N), vec3(7.0)); b /= b.x + b.y + b.z; hxE = vec3(0.0);
         #ifdef SALT

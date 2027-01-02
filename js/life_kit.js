@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FOG_GLSL, ATM_UNIFORMS } from './sky.js';
 
-export const shared = { uT: { value: 0 }, uPx: { value: .001 }, uSunE: { value: new THREE.Color(0, 0, 0) }, uAmb: { value: new THREE.Vector3(.003, .003, .003) } };
+export const shared = { uT: { value: 0 }, uPx: { value: .001 }, uSunE: { value: new THREE.Color(0, 0, 0) }, uAmb: { value: new THREE.Vector3(.003, .003, .003) }, uWind: { value: new THREE.Vector4(1, 0, .1, 0) }, uWindP: { value: new THREE.Vector2() } };
 export const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 export const sst = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -11,9 +11,20 @@ export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79
 export const hourIn = (h, a, b) => a < b ? h >= a && h < b : h >= a || h < b;
 export const BIG = new THREE.Sphere(new THREE.Vector3(), 1e6);
 
+/* One gust field for everything that bends: waves that roll downwind over the ground at the speed of the wind. uWind: direction x z, strength 0..1, phase.
+   The phase is carried from where the player stands, so a slow change of direction turns the waves about the player and never sweeps them sideways far from the origin. */
+const GK = .52, W = shared.uWind.value, WP = shared.uWindP.value;
+export function blowWind(G, dt) {
+  const w = G.env?.wind, P = G.player?.pos; if (!w || !P) return; const sp = Math.hypot(w.x, w.z), k = 1 - Math.exp(-dt * .5); W.w -= ((P.x - WP.x) * W.x + (P.z - WP.y) * W.y) * GK; WP.set(P.x, P.z);
+  if (sp > .1) { W.x += (w.x / sp - W.x) * k; W.y += (w.z / sp - W.y) * k; const l = Math.hypot(W.x, W.y) || 1; W.x /= l; W.y /= l; } W.z += (clamp(.06 + sp / 26) - W.z) * k; W.w = (W.w + dt * GK * (1.1 + .55 * sp)) % 12.5663706;
+}
+/** how hard the gust leans on this spot, 0..1 */
+export const gust = (x, z) => { const a = .5 + .5 * Math.sin(((x - WP.x) * W.x + (z - WP.y) * W.y) * GK - W.w); return W.z * (.3 + .7 * a * a); };
+
 export const NOISE = /* glsl */`
 #ifndef LIFE_NOISE
 #define LIFE_NOISE
+uniform vec4 uWind; uniform vec2 uWindP; float gust(vec2 p) { float a = 0.5 + 0.5 * sin(dot(p - uWindP, uWind.xy) * 0.52 - uWind.w); return uWind.z * (0.3 + 0.7 * a * a); }
 float h21(vec2 p) { p = mod(p, 251.0); p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0)), f.x), f.y); }
 #endif
