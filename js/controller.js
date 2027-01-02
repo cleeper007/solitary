@@ -232,9 +232,9 @@ export async function createController(G) {
   }
   const vT = new V3(), rub = [0, 0];
   /** the job from first glance to last touch: 'go' (turn, take the step) then 'do' (the clip). What it changes in the world waits for the clip to touch it. */
-  const STAND = { grandad: 1.15, grandad_wake: 1.3 }; // things with a body around their marker
+  const ANIM = { grandad: 'beckon' }, STAND = { grandad: 1.15, grandad_wake: 1.3 }; // things with a body around their marker
   function begin(it, hold) {
-    const inst = hold <= .15, name = it.noAutoAnim && inst ? null : live(it, 'anim', null) || (inst ? null : 'interact'), rec = P.clips[name] || T.RECIPES[name] ? T.recipe(name, hold) : null, k = { it, hold, rec, phase: rec ? 'go' : 'do', t: 0, held: 0, wait: 0, stall: 0, last: 1e9, moving: Math.hypot(input.move.x, input.move.y) > .35, at: new V3(), yaw: P.yaw, rubs: 0, quick: hold < .8, tc: hold, p0: 0 };
+    const inst = hold <= .15, name = it.noAutoAnim && inst ? null : ANIM[it.id] || live(it, 'anim', null) || (inst ? null : 'interact'), rec = P.clips[name] || T.RECIPES[name] ? T.recipe(name, hold) : null, k = { it, hold, rec, phase: rec ? 'go' : 'do', t: 0, held: 0, wait: 0, stall: 0, last: 1e9, moving: Math.hypot(input.move.x, input.move.y) > .35, at: new V3(), yaw: P.yaw, rubs: 0, quick: hold < .8, tc: hold, p0: 0 };
     if (kept?.id === it.id) { k.p0 = kept.p; kept = null; } if (!rec) return k;
     const t = live(it, 'touch', null); k.at.copy(t ? vT.set(t.x, t.y, t.z) : itemPos(it)); const dx = P.pos.x - k.at.x, dz = P.pos.z - k.at.z, d = Math.hypot(dx, dz), face = rec.face !== 0 && it.face !== false && d > .15, st = it.stand ?? STAND[it.id] ?? rec.stand ?? .6, spot = live(it, 'spot', null);
     if (face) k.yaw = Math.atan2(-dx, -dz);
@@ -258,7 +258,8 @@ export async function createController(G) {
     k.h = P.play(plan.name, { layer: 'full', lock: true, loop: false, fadeIn: f[0], fadeOut: f[1], onEvent: nm => { T.touch(k, nm); G.events.emit('interactEvent', { id: k.it.id, event: nm, action: k.rec.name, item: k.it }); } });
     if (!k.rec.reach) return; const g = k.it.grips, low = k.rec.ground;
     if (g) { k.R = k.at.clone(); k.L = k.rec.reach === 2 ? k.at.clone() : null; k.tip = k.rec.tip ? new V3() : null; grip(k); P.reach({ R: k.R, L: k.L }, 'R', { tool: k.tip, palm: low ? .15 : .1, lean: 1 }); return; } // the thing itself says where the hands go, every frame
-    if (k.rec.reach === 2) return; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), d = Math.hypot(k.at.x - P.pos.x, k.at.z - P.pos.z), l = clamp(d, low ? .3 : .42, .66); k.at.x = P.pos.x + s * l; k.at.z = P.pos.z + c * l; k.at.y = low ? P.groundAt(k.at.x, k.at.z, P.pos.y) + .04 : clamp(k.at.y, P.pos.y + .75, P.pos.y + 2.05); k.to = k.at.clone(); P.reach(k.to, 'R', low ? { lean: 1, palm: .15 } : {});
+    if (k.rec.reach === 2) { const w = k.rec.wide; if (!w) return; const x = Math.cos(k.yaw) * w, z = Math.sin(k.yaw) * w; P.reach({ R: k.R = k.at.clone().add(vT.set(-x, 0, z)), L: k.L = k.at.clone().add(vT.set(x, 0, -z)) }, 'R', { palm: .1, lean: 1 }); k.still = true; return; }
+    const s = Math.sin(P.yaw), c = Math.cos(P.yaw), d = Math.hypot(k.at.x - P.pos.x, k.at.z - P.pos.z), l = clamp(d, low ? .3 : .42, .66); k.at.x = P.pos.x + s * l; k.at.z = P.pos.z + c * l; k.at.y = low ? P.groundAt(k.at.x, k.at.z, P.pos.y) + .04 : clamp(k.at.y, P.pos.y + .75, P.pos.y + 2.05); k.to = k.at.clone(); P.reach(k.to, 'R', low ? { lean: 1, palm: .15 } : {});
   }
   function interact(dt) {
     const able = P.enabled && C.enabled && !P.seated && !P.dead && P.grounded && !uiOpen() && !C.photoOn && !C.cineOn && (!P.busy || task || P.softAct); let best = null, bs = 1e9;
@@ -268,7 +269,7 @@ export async function createController(G) {
     }
     if (task && best !== cur) { if (!G.interactables.includes(cur) || !enabled(cur) || !able) letGo(); else best = cur; }
     if (best !== cur) { if (task) letGo(); cur = best; prog = 0; }
-    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null; if (tail) { tail.over += dt; tail.t += dt; if (tail.R && !tail.dropped) grip(tail); if (P.action !== tail.plan.name && !tail.dropped || tail.dropped && tail.over > .32) tail = null; }
+    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null; if (tail) { tail.over += dt; tail.t += dt; if (tail.R && !tail.still && !tail.dropped) grip(tail); if (P.action !== tail.plan.name && !tail.dropped || tail.dropped && tail.over > .32) tail = null; }
     if (!input.interact) need = false;
     if (cur && (input.interact || latch) && !need) {
       if (!task) { task = begin(cur, (+live(cur, 'hold', 0) || 0) * (chain.t > 0 && chain.k && kin(cur.id) === chain.k ? 1 - .12 * Math.min(3, chain.n) : 1)); tail = null; }
@@ -280,7 +281,7 @@ export async function createController(G) {
         else if (k.phase === 'do') {
           k.t += dt; auto = null; const pl = k.plan, tc = Math.max(k.tc, 1e-3); prog = k.hold > .15 ? Math.min(.999, k.p0 + (1 - k.p0) * k.t / Math.max(tc * .98, .05)) : 0;
           if (k.rec) {
-            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (k.R) { grip(k); if (k.walk) auto = k.walk; }
+            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (k.R && !k.still) { grip(k); if (k.walk) auto = k.walk; }
             if (pl.rub && k.to) { const [a, b, n] = pl.rub, u = clamp((k.t - a) / (b - a), 0, 1); rub[0] = rub[1] = 0; if (u > 0) { k.rec.stroke(u, n, rub); const e = Math.min(1, (k.t - a) / .15); rub[0] *= e; rub[1] *= e; const q = Math.floor(u * n) + 1; if (q > k.rubs && q <= n) { k.rubs = q; T.touch(k, 'rub'); } } k.to.set(k.at.x - Math.cos(P.yaw) * rub[0], k.at.y + rub[1], k.at.z + Math.sin(P.yaw) * rub[0]); }
             if (!k.shown && k.it.preview && k.t >= (pl.show ?? tc * (k.it.previewAt ?? .5))) { k.shown = true; k.shownAt = k.t; try { k.it.preview(true); } catch (e) { console.warn(e); } } T.follow();
           }

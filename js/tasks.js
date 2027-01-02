@@ -13,6 +13,9 @@ export const RECIPES = {
   knock:   { stand: .58, reach: 1, build: H => { const T = Math.max(H, .65); return { seg: [['interact', .25, 1.28, T], ['interact', 1.28, 2.3, .85]], on: [T * .45, T + .05], tc: T }; } },
   touch:   { stand: .60, reach: 1, build: H => { const T = Math.max(H, .6); return { seg: [['interact', .2, .8, T], ['interact', .8, .98, .7], ['interact', 1.45, 2.3, .85, .2]], on: [T - .1, T + .75], tc: T }; } },
   operate: { stand: .50, fade: [.45, .45], build: H => beats('bench', .4, .8, H, .55) },                                         // two hands on a fitting, standing
+  draw:    { stand: .50, reach: 2, wide: .12, fade: [.45, .45], build: H => ({ ...beats('bench', .4, .8, H, .6), on: [.5, H + .05] }) },   // a hand on each side of a thing that has to come out of its seat
+  rap:     { stand: .56, reach: 1, fade: [.3, .45], build: H => { const T = Math.max(H, .65); return { seg: [['crouch_idle', 0, T + .9, T + .9]], on: [T * .5, T + .15], tc: T }; } },   // down to something knee high
+  beckon:  { go: 0, fade: [.2, .4], build: H => { const T = Math.max(H, .45); return { seg: [['wave', .1, .75, T], ['wave', .75, 2.1, 1.1], ['wave', 2.6, 3.4, .6, .2]], tc: T }; } },   // he has wheels and may be leaving: call, do not touch
   brush:   { stand: .56, reach: 1, tool: 'brush', build: H => strokes(H, .62), stroke: (u, n, o) => { o[0] = Math.sin(u * n * Math.PI) * .30; o[1] = .09 * u; } },   // side to side, working up the slope
   patch:   { stand: .54, reach: 1, tool: 'patch_roll', build: H => strokes(H, .58), stroke: (u, n, o) => { const a = u * n * Math.PI; o[0] = Math.sin(a) * .085; o[1] = Math.cos(a) * .085; } },   // pressed on, then rubbed down round the edge
   glove:   { face: 0, go: 0, tool: 'patch_roll', fade: [.35, .5], build: H => { const k = H / 1.8; return { seg: [['wrist_check', 0, 1.8, H], ['wrist_check', 1.8, 2.5, .6]], tc: H, ev: [[1.22 * k, 'press'], [H, 'press']] }; } },
