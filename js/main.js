@@ -22,7 +22,7 @@ function panel(title, text, buttons = []) {
   $('sol-panel')?.remove(); const el = document.createElement('div'), css = (e, o) => { Object.assign(e.style, o); return e; }; el.id = 'sol-panel'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', title);
   css(el, { position: 'fixed', inset: '0', zIndex: '100', display: 'grid', alignContent: 'end', justifyItems: 'start', gap: '14px', padding: 'clamp(24px,6vw,72px)', background: '#120b07f2', color: '#d9d2c4', font: '400 16px/1.5 system-ui,sans-serif' });
   const h = css(document.createElement('h1'), { margin: '0', font: '600 26px/1.25 system-ui,sans-serif' }), p = css(document.createElement('p'), { margin: '0', maxWidth: '58ch' }), row = css(document.createElement('div'), { display: 'flex', gap: '10px', flexWrap: 'wrap' }); h.textContent = title; p.textContent = text;
-  for (const [label, fn] of buttons) { const b = css(document.createElement('button'), { font: 'inherit', padding: '10px 18px', border: '1px solid #d9d2c466', borderRadius: '3px', background: row.children.length ? 'transparent' : '#0f5e63', color: '#fff', cursor: 'pointer' }); b.type = 'button'; b.textContent = label; b.onclick = fn; row.append(b); }
+  for (const [label, fn] of buttons) { const b = css(document.createElement('button'), { font: 'inherit', padding: '10px 18px', border: '1px solid #d9d2c466', borderRadius: '3px', background: row.children.length ? 'transparent' : '#1b2c5c', color: '#fff', cursor: 'pointer' }); b.type = 'button'; b.textContent = label; b.onclick = fn; row.append(b); }
   el.append(h, p, row); document.body.append(el); row.querySelector('button')?.focus(); return el;
 }
 const reload = () => location.reload();
@@ -74,7 +74,7 @@ const FILES = [
   ['tex/ground_macro.webp', 700], ['tex/ground_n0.webp', 915], ['tex/ground_n4.webp', 509], ['tex/ground_c1.webp', 185], ['tex/ground_n1.webp', 624], 
   ['tex/ground_c4.webp', 254], ['tex/ground_rocks0.webp', 1521], ['tex/ground_c3.webp', 227], ['tex/ground_n3.webp', 619], ['tex/ground_n2.webp', 887], 
   ['tex/station_decals.webp', 307], ['tex/station_lm_d.webp', 158], ['tex/station_ext_m.webp', 227], ['tex/station_int_c.webp', 205], 
-  ['tex/station_ext_c.webp', 152], ['tex/station_leaf.webp', 34], ['tex/station_solar_c.webp', 43], ['tex/station_detail.webp', 123], 
+  ['tex/station_ext_c.webp', 152], ['tex/station_leaf.webp', 34], ['tex/station_solar_c.webp', 43], ['tex/station_detail.webp', 123], ['tex/station_usa.webp', 241], 
   ['tex/station_fabric_n.webp', 62], ['tex/station_lm_a.webp', 185], ['tex/station_ext_n.webp', 242], ['tex/station_int_n.webp', 232], 
   ['tex/station_int_m.webp', 284], ['models/station_extra.glb', 180], ['models/station.glb', 2916], ['models/astronaut.glb', 4228], ['models/anims.glb', 1299], 
   ['tex/fx_puff_p.webp', 297], ['tex/fx_streamers.webp', 36], ['tex/fx_billow_n.webp', 325], ['tex/fx_puff_n.webp', 293], 
@@ -89,6 +89,7 @@ const MODULES = [
   ['terrain', './terrain.js', 'createTerrain', 'Unpacking Jezero Crater'],
   ['rocks', './rocks.js', 'createRocks', 'Scattering basalt'],
   ['world', './world.js', 'createWorld', 'Pressurising Cairn Station'],
+  ['flags', './flags.js', 'createFlags', 'Raising the colours'],
   ['fx', './fx.js', 'createFx', 'Kicking up dust'],
   ['player', './astronaut.js', 'createPlayer', 'Checking suit seals'],
   ['controller', './controller.js', 'createController', 'Calibrating boots'],

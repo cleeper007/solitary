@@ -1,30 +1,31 @@
 // Threads: hair-fine filaments rooted in the cracks round the Splinter. They bend towards whatever is warm.
 import * as THREE from 'three';
-import { organic, glowMaterial, addMesh, instanced, rng, clamp, damp, sst } from './life_kit.js';
+import { organic, glowMaterial, addMesh, instanced, rng, clamp, damp, sst, shared } from './life_kit.js';
 
 const VERT = /* glsl */`
-attribute vec4 iA, iB; uniform vec4 uHeat[5]; uniform float uWake; varying vec4 vK; varying float vW2;
+attribute vec4 iA, iB; uniform vec4 uHeat[5]; uniform float uWake; varying vec4 vK; varying float vW2, vAw;
 void lifeVertex(out vec3 P, out vec3 N) { // iA root + length, iB seed, natural lean x/z, kind
   float u = position.x, L = iA.w * uWake, sd = iB.x; vec3 top = iA.xyz + vec3(0.0, L * 0.6, 0.0), pull = vec3(0.0); float warm = 0.0;
   for (int i = 0; i < 5; i++) { vec3 d = uHeat[i].xyz - top; float r = length(d), w = uHeat[i].w / (1.0 + r * r * (i == 4 ? 0.10 : 1.3)); pull += d / max(r, 0.02) * w; warm += w; }
-  float amt = clamp(length(pull) * (0.8 + 0.5 * fract(sd * 7.3)), 0.0, 1.0); vec3 dir = pull / max(length(pull), 1e-4);
-  float t = uT; // current: slow shared sway with a finer shiver running up each hair
-  vec2 wob = vec2(sin(t * 0.55 + iA.x * 2.1 + sd * 2.0) + 0.5 * sin(t * 1.27 + sd * 9.0), cos(t * 0.48 + iA.z * 2.3 + sd * 3.0) + 0.5 * sin(t * 1.09 + sd * 13.0)) * 0.15;
+  float amt = clamp(length(pull) * (0.9 + 0.25 * fract(sd * 7.3)), 0.0, 1.0); vec3 dir = pull / max(length(pull), 1e-4);
+  // two things move them and no others: the gust that is passing, and a slow breath that comes up out of the crack and runs outward from the iron
+  float away = distance(iA.xz, uHeat[4].xz), bw = sin(uT * 0.7 - away * 1.6), give = 0.75 + 0.5 * fract(sd * 5.1); vec2 outw = (iA.xz - uHeat[4].xz) / max(away, 0.1);
+  vec2 wob = uWind.xy * gust(iA.xz) * 0.95 * give + outw * bw * 0.10 * give;
   vec3 aim = normalize(vec3(iB.y + wob.x, 1.0, iB.z + wob.y)); aim = normalize(mix(aim, dir, amt * 0.92) + vec3(0.0, 0.03, 0.0));
   // arc of constant curvature from straight up at the root to past the aim at the tip
   vec2 hz = aim.xz; float hl = length(hz); vec3 H = hl > 1e-4 ? vec3(hz.x / hl, 0.0, hz.y / hl) : vec3(1.0, 0.0, 0.0); float th = min(acos(clamp(aim.y, -1.0, 1.0)) * 1.35, 2.3) + 0.02, k = th / L, l = u * L;
   vec3 c = iA.xyz + H * (1.0 - cos(k * l)) / k + vec3(0.0, sin(k * l) / k, 0.0), tg = H * sin(k * l) + vec3(0.0, cos(k * l), 0.0), sd3 = vec3(-H.z, 0.0, H.x);
-  float curl = (0.06 + 0.16 * fract(sd * 3.7)) * L; c += sd3 * sin(u * (5.0 + 5.0 * fract(sd * 11.0)) + sd * 20.0 + t * 0.7) * curl * u + H * cos(u * 7.0 + sd * 31.0 - t * 0.9) * curl * 0.5 * u;
+  float curl = (0.06 + 0.16 * fract(sd * 3.7)) * L; c += sd3 * sin(u * (5.0 + 5.0 * fract(sd * 11.0)) + sd * 20.0 + bw * 0.35) * curl * u + H * cos(u * 7.0 + sd * 31.0 - bw * 0.45) * curl * 0.5 * u;
   vec3 view = cameraPosition - c; float dist = length(view); vec3 side = normalize(cross(tg, view / dist));
   float bead = iB.w * exp(-pow((u - 0.955) / 0.035, 2.0)), w = mix(0.00060, 0.00022, u) + 0.0009 * bead, px = dist * uPx * 0.55, W = max(w, px);
   vW2 = min(1.0, w / W * 1.1); P = c + side * position.y * W; N = normalize(view / dist + vec3(0.0, 0.5, 0.0) + side * position.y * 0.8);
-  vK = vec4(u, sd, warm, bead); if (uWake < 0.01) P = vec3(0.0, -1e5, 0.0);
+  vK = vec4(u, sd, warm, bead); vAw = away; if (uWake < 0.01) P = vec3(0.0, -1e5, 0.0);
 }`;
 const FRAG = /* glsl */`
-uniform vec2 uGlow; varying vec4 vK; varying float vW2;
+uniform vec2 uGlow; varying vec4 vK; varying float vW2, vAw;
 void lifeShade(vec3 n, vec3 rd, vec3 back, inout vec3 col, inout float alpha, out vec3 glow) {
   float u = vK.x, heat = clamp(vK.z * 1.3, 0.0, 1.3); col = mix(vec3(0.34, 0.24, 0.17), mix(vec3(0.66, 0.62, 0.54), vec3(0.72, 0.76, 0.72), fract(vK.y * 5.0)), smoothstep(0.0, 0.3, u));
-  float run = pow(0.5 + 0.5 * sin(u * 9.0 - uT * (1.3 + heat * 1.6) + vK.y * 17.0), 6.0); // a grain of light climbing from the root
+  float run = pow(0.5 + 0.5 * sin(u * 4.0 + vAw * 1.6 - uT * 0.7 + vK.y * 0.12), 6.0); // the same breath as light: it runs out along the crack and climbs each hair as it passes
   vec3 tint = mix(vec3(0.34, 0.72, 0.66), vec3(0.86, 0.78, 0.56), clamp(heat * 0.55, 0.0, 0.6));
   glow = tint * uGlow.x * ((0.06 + 0.34 * heat) * smoothstep(0.0, 0.5, u) * u + run * (0.30 + 0.75 * heat) * smoothstep(0.02, 0.2, u) + vK.w * (0.9 + 0.8 * heat)) + back * vec3(0.8, 0.76, 0.66);
   alpha = vW2 * smoothstep(0.0, 0.05, u) * (1.0 - 0.35 * smoothstep(0.85, 1.0, u) * (1.0 - vK.w));
@@ -36,7 +37,7 @@ uniform vec2 uGlow; uniform float uWake; varying vec4 vC;
 vec4 glowShade() { // aC: across -1..1, along metres, local half width of the split (share), end fade
   float a = abs(vC.x), n = vn(vLW.xz * 60.0), m = vn(vLW.xz * 210.0), w = vC.z * (0.65 + 0.7 * n), split = 1.0 - smoothstep(w * 0.55, w, a), lip = smoothstep(w, w + 0.06, a) * (1.0 - smoothstep(w + 0.05, w + 0.42, a + 0.22 * (m - 0.5)));
   float salt = lip * 0.6 * smoothstep(0.35, 0.75, n * 0.6 + m * 0.55) * smoothstep(0.35, 0.7, vn(vLW.xz * 5.0)), damp_ = (1.0 - smoothstep(0.2, 1.0, a)) * 0.34;
-  float breathe = 0.7 + 0.3 * sin(uT * 0.7 + vC.y * 1.6); vec3 g = vec3(0.07, 0.27, 0.27) * uGlow.x * 0.065 * (exp(-a * a * 9.0) * (0.25 + 0.6 * m) + split * 0.25) * breathe * smoothstep(0.25, 0.75, vn(vLW.xz * 7.0)) * (1.0 + 2.0 * uGlow.y);
+  float breathe = 0.7 + 0.3 * sin(uT * 0.7 - vC.y * 1.6); vec3 g = vec3(0.07, 0.27, 0.27) * uGlow.x * 0.065 * (exp(-a * a * 9.0) * (0.25 + 0.6 * m) + split * 0.25) * breathe * smoothstep(0.25, 0.75, vn(vLW.xz * 7.0)) * (1.0 + 2.0 * uGlow.y);
   float fade = vC.w * (1.0 - smoothstep(0.75, 1.0, a)); return vec4((g + vec3(0.50, 0.44, 0.36) * salt * uSalt()) * fade, (split * 0.86 * uDark + damp_ * uDark * (1.0 - split) + salt * 0.55) * fade);
 }`.replace('uSalt()', 'uGlow2'); 
 
@@ -74,7 +75,7 @@ export function createThreads(G, group, Q, groundY, site) {
   }
   const mesh = addMesh(group, g, organic({ key: 'thread', vert: VERT, frag: FRAG, uniforms: { uHeat: { value: heat }, uGlow, uWake }, transparent: true, roughness: .8 }), 'threads', 3); mesh.visible = crack.visible = false;
 
-  const v = new THREE.Vector3(), p3 = new THREE.Vector3(); let pulseT = 99, last = 0, warm = 0;
+  const v = new THREE.Vector3(), p3 = new THREE.Vector3(); let pulseT = 99, last = 0, warm = 0, fright = 0;
   const closest = p => { let b = tufts[0], bd = 1e9; for (const t of tufts) { const d = (t.x - p.x) ** 2 + (t.z - p.z) ** 2; if (d < bd) { bd = d; b = t; } } return b; };
   const core = { x: site.x, y: groundY(site.x, site.z), z: site.z };
   return {
@@ -86,13 +87,15 @@ export function createThreads(G, group, Q, groundY, site) {
       uWake.value = 1; pulseT += dt; const near = closest(P.pos); this.pos.set(near.x, near.y + .05, near.z); const nd = Math.hypot(near.x - P.pos.x, near.z - P.pos.z);
       const night = clamp(G.env?.night ?? 0), dusk = clamp(1 - (G.sun?.elevation ?? .5) / .25), pulse = pulseT > 0 && pulseT < 4 ? sst(0, .25, pulseT) * (1 - sst(.4, 4, pulseT)) : 0;
       // heat sources: two gloves, the chest pack, the patch of ground the lamp is on, the iron itself. Hairs are slow, so the targets drift.
-      const foot = !P.seated && d < 12 ? 1 : 0, set = (i, x, y, z, s, k) => { const h = heat[i]; if (h.w < .01) { h.x = x; h.y = y; h.z = z; } h.x = damp(h.x, x, k, dt); h.y = damp(h.y, y, k, dt); h.z = damp(h.z, z, k, dt); h.w = damp(h.w, s, s > h.w ? 1.1 : .7, dt); };
-      for (let i = 0; i < 2; i++) { const s = P.sockets?.[i ? 'handL' : 'handR']; if (s && foot) v.setFromMatrixPosition(s.matrixWorld); else v.set(P.pos.x, P.pos.y + .8, P.pos.z); v.y = Math.min(v.y, P.pos.y + .42); set(i, v.x, v.y, v.z, foot * 1.25, 2.2); }
-      set(2, P.pos.x, P.pos.y + .3, P.pos.z, foot * .8, 1.6);
+      const foot = !P.seated && d < 12 ? 1 : 0, set = (i, x, y, z, s, k) => { const h = heat[i]; if (Math.abs(h.w) < .01) { h.x = x; h.y = y; h.z = z; } h.x = damp(h.x, x, k, dt); h.y = damp(h.y, y, k, dt); h.z = damp(h.z, z, k, dt); h.w = damp(h.w, s, s < 0 ? 7 : s > h.w ? 1.1 : .7, dt); };
+      for (let i = 0; i < 2; i++) { const s = P.sockets?.[i ? 'handL' : 'handR']; if (s && foot) v.setFromMatrixPosition(s.matrixWorld); else v.set(P.pos.x, P.pos.y + .8, P.pos.z); v.y = Math.min(v.y, P.pos.y + .42); set(i, v.x, v.y, v.z, fright > 0 ? 0 : foot * 1.25, 2.2); }
+      fright = foot && (P.speed > 1.75 || !P.grounded) ? .7 : Math.max(0, fright - dt); const shy = fright > 0 ? -1 : 1; // a run or a landing beside them: they lie flat away from it, then come back
+      set(2, P.pos.x, P.pos.y + .3, P.pos.z, foot * (shy < 0 ? -2.2 : .8), shy < 0 ? 6 : 1.6);
       const yaw = P.look?.w ? P.look.yaw : P.yaw, lamp = P.lamps && foot; p3.set(P.pos.x + Math.sin(yaw) * 2.4, 0, P.pos.z + Math.cos(yaw) * 2.4); p3.y = groundY(p3.x, p3.z) + .5; set(3, p3.x, p3.y, p3.z, lamp ? .7 : 0, 1.5);
       heat[4].set(core.x, core.y + .5, core.z, .30); warm = nd;
       uGlow.value.set((.16 + .10 * dusk) * (1 - night) + .072 * night + pulse * (night > .5 ? .5 : 1.3), pulse); uSalt.value = clamp((G.env?.skyColor?.g ?? .2) * .5 + .30 * clamp((G.sun?.elevation ?? 0) * 4) * (G.env?.sunVisibility ?? 1), .0012, .5);
-      if (nd < 1.7 && P.speed < .6 && (last -= dt) < 0) { last = 5 + 4 * Math.random(); G.audio?.play?.('thread', { pos: this.pos, vol: .7 }); }
+      // heard close to, each time the breath comes past the nearest tuft
+      const br = Math.sin(shared.uT.value * .7 - Math.hypot(near.x - core.x, near.z - core.z) * 1.6); last -= dt; if (nd < 1.7 && P.speed < .6 && last < 0 && br > .9) { last = 6; G.audio?.play?.('thread', { pos: this.pos, vol: .7 }); }
     },
     spot(x, z, out) { const d = Math.hypot(x - core.x, z - core.z); if (!mesh.visible || d > 40) return 0; out.copy(this.pos); out.y += .22; return .6 + 1.5 * uGlow.value.y; },
   };

@@ -149,7 +149,7 @@ export async function createUI(G) {
     const dpr = Math.min(2, devicePixelRatio); if (cw !== innerWidth * dpr || !cR.width) { cR = cv.getBoundingClientRect(); if (!cR.width) return; cw = innerWidth * dpr; cv.width = cR.width * dpr; cv.height = cR.height * dpr; }
     const W = cR.width, H = cR.height; if (!W) return; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); cx.textAlign = 'center'; cx.lineCap = 'butt';
     const span = W < 500 ? 80 : 110, X = a => { let d = ((a - yaw) % 360 + 540) % 360 - 180; return Math.abs(d) > span / 2 ? null : W / 2 + d / span * W; }, Y = x => 14 + 9 * ((x - W / 2) / (W / 2)) ** 2, A = x => clamp(1.25 * (1 - Math.abs(x - W / 2) / (W / 2)) * 1.6);
-    cx.font = `${W < 500 ? 12 : 13}px B612, sans-serif`; cx.shadowColor = 'rgba(19,12,8,.9)'; cx.shadowBlur = 4;
+    cx.font = `${W < 500 ? 12 : 13}px B612, sans-serif`; cx.shadowColor = 'rgba(11,16,32,.9)'; cx.shadowBlur = 4;
     for (let a = 0; a < 360; a += 5) { const x = X(a); if (x == null) continue; const m = a % 45 === 0, y = Y(x); cx.globalAlpha = A(x) * (m ? 1 : a % 15 ? .38 : .65); cx.strokeStyle = COL.bone; cx.lineWidth = m ? 2 : 1.2; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y + (m ? 9 : a % 15 ? 4 : 6)); cx.stroke(); if (m || a % 15 === 0) { cx.fillStyle = COL.bone; cx.globalAlpha = A(x) * (m ? 1 : .55); if (m || W > 500) cx.fillText(m ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][a / 45] : a, x, y + 23); } }
     cx.globalAlpha = 1; cx.fillStyle = COL.bone; cx.beginPath(); cx.moveTo(W / 2, 10); cx.lineTo(W / 2 - 4, 3); cx.lineTo(W / 2 + 4, 3); cx.fill();
     const p = G.player?.pos; if (!p) return; const o = M()?.objective?.();
