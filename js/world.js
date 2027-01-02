@@ -151,17 +151,65 @@ const F_LIGHT_INT = /* glsl */`
 }
 `;
 
+/* ------------------------------------------------------------------ livery ------------------------------------------------ */
+// The kit was modelled with teal accents and a cream hull. Repaint the vertex colours once at load: teal to the navy of the suit (#1b2c5c), outside cream to white.
+function livery(src) {
+  const seen = new Set(), SKIP = /^plant_/, PALE = /^(solid|panelE|membrane|panelP)$/;
+  for (const n of src.children) if (!SKIP.test(n.name)) n.traverse(o => {
+    const a = o.geometry?.attributes._c?.array; if (!a || seen.has(a) || !(a instanceof Uint8Array || a instanceof Uint8ClampedArray)) return; seen.add(a);
+    const mn = o.material.name, glowing = mn === 'glow', pale = !INT.test(n.name) && PALE.test(mn) && n.name !== 'pad';
+    for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2];
+      if (glowing) { if (r > 135 && r < 200 && g > 235 && b > 210) { a[i] = r + 52; a[i + 1] = 226; a[i + 2] = 255; } continue; } // mint light strips to cool white, status lamps stay green
+      const m = Math.abs(g - b) < 34 ? clamp((Math.min(g, b) - r) / 79) : 0; if (m > .12) { a[i] = r + 12 * m; a[i + 1] = g - 50 * m; a[i + 2] = b - 7 * m; }
+      else if (pale && r > 145 && r >= g && g >= b && r - b > 5 && r - b < 40) { a[i] = Math.min(250, r * 1.03); a[i + 1] = Math.min(249, g * 1.05); a[i + 2] = Math.min(246, b * 1.095); } }
+  });
+}
+// Painted markings: each one is cut out of the hull triangles it lies on, so it follows the curve exactly and inherits normals, occlusion and lightmap.
+const USA = { flag: [8, 8, 958, 508], nasa: [968, 8, 2040, 338], states: [8, 520, 2040, 770], red: [10, 785, 1406, 807], place: [8, 824, 508, 1524], next: [516, 824, 1016, 1524], list: [1024, 824, 1424, 1524], cloth: [1432, 824, 2040, 1144], patch: [1432, 1152, 1808, 1528] };
+function markings(groups, M, root) {
+  const th = p => Math.atan2(p.x, p.z) / DEG, wrap = a => ((a + 540) % 360 + 360) % 360 - 180;
+  // mappers return s (left to right as read) and t (top to bottom), both 0..1 inside the marking; out = the side it is read from
+  const ring = (k, a, w, y0, y1, R = 4.85, out = 1) => ({ k, lim: 180 / w, f: p => [out * wrap(th(p) - a) / w + .5, (y1 - p.y) / (y1 - y0)], on: (p, n) => Math.abs(Math.hypot(p.x, p.z) - R) < .05 && (n.x * p.x + n.z * p.z) * out > .7 * R });
+  const flat = (k, ax, c, sg, u, w, y0, y1) => ({ k, f: p => [(ax === 'z' ? sg * (p.x - u) : -sg * (p.z - u)) / w + .5, (y1 - p.y) / (y1 - y0)], on: (p, n) => Math.abs(p[ax] - c) < .05 && n[ax] * sg > .8 });
+  const arch = (k, sd, x, w, a0, a1) => ({ k, f: p => [sd * (p.x - x) / w + .5, (Math.atan2(p.z * sd, p.y - .7) / DEG - a0) / (a1 - a0)], on: (p, n) => p.z * sd > .2 && n.z * p.z + n.y * (p.y - .7) > 1.4 });
+  const dome = (k, a, w, r0, r1) => ({ k, lim: 180 / w, f: p => [wrap(th(p) - a) / w + .5, (Math.hypot(p.x, p.z) - r0) / (r1 - r0)], on: (p, n) => p.y > 3.45 && n.y > .8 });
+  const build = (name, parts, list, mat, order, home, lm) => {
+    const P = [], N = [], U = [], L = [], U1 = [], ix = [], v = ['a', 'b', 'c'].map(() => ({ p: new V3(), n: new V3() })), nm = new THREE.Matrix3(), fn = new V3();
+    for (const o of parts) { const g = o.geometry, A = g.attributes, I = g.index, l = lm ? A.uv1 : A._l; nm.getNormalMatrix(o.matrixWorld);
+      for (let i = 0; i < I.count; i += 3) { for (let j = 0; j < 3; j++) { const q = I.getX(i + j); v[j].i = q; v[j].p.fromBufferAttribute(A.position, q).applyMatrix4(o.matrixWorld); } fn.fromBufferAttribute(A.normal, v[0].i).applyMatrix3(nm).normalize(); let ready = false;
+        for (const d of list) { if (!d.on(v[0].p, fn)) continue; const st = v.map(q => d.f(q.p)); if (st.every(q => q[0] <= 0) || st.every(q => q[0] >= 1) || st.every(q => q[1] <= 0) || st.every(q => q[1] >= 1) || Math.max(...st.map(q => q[0])) - Math.min(...st.map(q => q[0])) > (d.lim ?? 1e3)) continue;
+          if (!ready) { ready = true; for (const q of v) { q.n.fromBufferAttribute(A.normal, q.i).applyMatrix3(nm).normalize(); q.l = lm ? [l.getX(q.i), l.getY(q.i)] : [l.getX(q.i), l.getY(q.i), l.getZ(q.i), l.getW(q.i)]; } }
+          let poly = v.map((q, j) => [...st[j], ...q.p.toArray(), ...q.n.toArray(), ...q.l]);
+          for (const [c, s, e] of [[0, 1, 0], [0, -1, 1], [1, 1, 0], [1, -1, 1]]) { const out = []; poly.forEach((a, j) => { const b = poly[(j + 1) % poly.length], da = s * (a[c] - e), db = s * (b[c] - e); if (da >= 0) out.push(a); if (da * db < 0) { const t = da / (da - db); out.push(a.map((x, k) => x + (b[k] - x) * t)); } }); poly = out; if (!out.length) break; }
+          if (poly.length < 3) continue; const o0 = P.length / 3, [x0, y0, x1, y1] = USA[d.k];
+          for (const q of poly) { P.push(q[2] + fn.x * .002, q[3] + fn.y * .002, q[4] + fn.z * .002); N.push(q[5], q[6], q[7]); U.push((x0 + (x1 - x0) * q[0]) / 2048, (y0 + (y1 - y0) * q[1]) / 1536); if (lm) { U1.push(q[8], q[9]); L.push(0, 0, 0, 1); } else L.push(q[8], q[9], q[10], q[11]); }
+          for (let j = 2; j < poly.length; j++) ix.push(o0, o0 + j - 1, o0 + j); } } }
+    if (!ix.length) return; const n = P.length / 3, g = new THREE.BufferGeometry(), C = new Uint8Array(n * 4), Mm = new Float32Array(n * 4); for (let i = 0; i < n; i++) { C.set([255, 255, 255, 0], i * 4); Mm.set([.55, 1, 0, .8], i * 4); } // _m: roughness, opacity, pattern, dust share
+    for (const [k, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['_l', L, 4], ...(lm ? [['uv1', U1, 2]] : [])]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setAttribute('_c', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('_m', new THREE.BufferAttribute(Mm, 4)); g.setIndex(ix);
+    const m = new THREE.Mesh(g, mat); m.name = name; m.userData.mat = 'decal'; m.renderOrder = order; m.castShadow = false; m.receiveShadow = true; m.userData.shadowCascades = 0; (home ?? root).add(m);
+  };
+  const of = (g, ...k) => (groups[g]?.children ?? []).filter(o => k.includes(o.userData.mat)), stripe = [...Array(8)].map((_, i) => ring('red', i * 45, 45, 2.795, 2.845));
+  for (const [ax, c, s, u, w] of [['z', 2.5, 1, -9.08, 6.4], ['z', -2.5, -1, -9.08, 6.4], ['x', -12.3, -1, 0, 4.9]]) stripe.push(flat('red', ax, c, s, u, w, 2.785, 2.835));
+  // under the soot and the rust, over the panels
+  build('usa_hull', of('ext_main', 'panelE'), [...stripe, ring('flag', 27, 13.5, 1.50, 2.10), ring('flag', 197.4, 12, 2.06, 2.595), dome('nasa', 0, 60, 3.05, 4.25), flat('flag', 'x', -1.55, -1, 5.60, 1.10, 1.86, 2.44), flat('flag', 'x', -12.3, -1, -1.52, 1.10, 1.95, 2.53), flat('states', 'z', -2.5, -1, -7.75, 3.0, 2.28, 2.65)], M.usa, .5);
+  build('usa_greenhouse', of('ext_gh', 'membrane', 'solid'), [arch('flag', 1, 8.65, 3.04, 36, 68), arch('states', 1, 14.3, 7.6, 43, 62), arch('flag', -1, 16.7, 3.04, 36, 68), arch('nasa', -1, 9.3, 3.9, 39, 63), flat('flag', 'x', 18.45, 1, 0, .70, 2.90, 3.268)], M.usaG, 2.5);
+  const inn = g => of(g, 'panelI', 'solidL');
+  build('usa_hab', inn('int_hab'), [ring('cloth', 157, 11.3, 2.13, 2.60, 4.52, -1), ring('place', 215, 5.8, 1.78, 2.42, 4.52, -1), flat('list', 'x', -1.3, 1, 7.11, .37, 1.60, 2.25), flat('patch', 'x', -1.3, 1, 6.05, .42, 1.75, 2.17)], M.usaI, 1, groups.int_hab, true);
+  build('usa_ws', inn('int_ws'), [flat('next', 'x', -6, -1, 1.26, .36, 1.75, 2.254), flat('cloth', 'x', -12, 1, -1.5, .80, 2.15, 2.57)], M.usaI, 1, groups.int_ws, true);
+  build('usa_gh', inn('int_gh'), [flat('cloth', 'x', 18.34, -1, 1.05, .80, 2.0, 2.42), flat('patch', 'x', 18.34, -1, -1.05, .50, 1.95, 2.45)], M.usaI, 1, groups.int_gh, true);
+}
+
 export async function createWorld(G) {
   const A = G.assets, hq = G.quality === 'high' || G.quality === 'ultra', P0 = G.params;
   const tex = (n, o) => A.tex(`tex/station_${n}.webp`, o).catch(e => { console.warn('[world] texture', n, e.message); return null; });
-  const [gl, detail, ic, inn, im, ec, en, em, dec, fab, sol, leaf, lmA, lmD] = await Promise.all([
+  const [gl, detail, ic, inn, im, ec, en, em, dec, fab, sol, leaf, lmA, lmD, usa] = await Promise.all([
     A.gltf('models/station.glb'), tex('detail', { repeat: true }), tex('int_c', { srgb: true, flipY: false }), tex('int_n', { flipY: false }), tex('int_m', { flipY: false }),
     tex('ext_c', { srgb: true, flipY: false }), tex('ext_n', { flipY: false }), tex('ext_m', { flipY: false }), tex('decals', { srgb: true, flipY: false }), tex('fabric_n', { repeat: true }),
-    tex('solar_c', { srgb: true, flipY: false }), tex('leaf', { srgb: true, flipY: false }), tex('lm_a', { flipY: false, aniso: 2 }), tex('lm_d', { flipY: false, aniso: 2 })]);
+    tex('solar_c', { srgb: true, flipY: false }), tex('leaf', { srgb: true, flipY: false }), tex('lm_a', { flipY: false, aniso: 2 }), tex('lm_d', { flipY: false, aniso: 2 }), tex('usa', { srgb: true, flipY: false })]);
   const root = new THREE.Group(); root.name = 'station'; const ROOMG = { hab: 'int_hab', airlock: 'int_hab', workshop: 'int_ws', greenhouse: 'int_gh' };
   const src = gl.scene, meta = gl.scene.userData ?? {}; // the extra file holds everything that has no baked light
   try { const x = (await A.gltf('models/station_extra.glb')).scene; meta.eaves = x.userData?.eaves; for (const n of [...x.children]) if (n.name !== 'anchors') src.add(n); } catch (e) { console.warn('[world] extra', e.message); }
-  src.updateMatrixWorld(true);
+  src.updateMatrixWorld(true); livery(src);
   const W = { root, meta, state: {}, onScreens: null, indoors: false, room: null };
 
   /* ---------------------------------------------------------------- screens ---------------------------------------------- */
@@ -213,9 +261,10 @@ export async function createWorld(G) {
   };
   M.solar.onBeforeCompile = (orig => s => { orig(s); s.fragmentShader = s.fragmentShader.replace('float sPaint', 'sCol = vec3(1.0); sR = 0.16 + 0.10 * sDet.g; sMt = 0.0; float sPaint'); })(M.solar.onBeforeCompile);
   // decals: rgb over the wall, alpha blended; _m.y carries opacity
-  const decal = inside => { const m = sMat('decal' + (inside ? 'I' : 'E'), [...(inside ? N : E), 'S_UV', 'S_NOWEAR'], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { tC: dec });
+  const decal = (inside, tC = dec, tag = '', more = [], frag = '') => { const m = sMat('decal' + (inside ? 'I' : 'E') + tag, [...(inside ? N : E), 'S_UV', 'S_NOWEAR', ...more], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { tC, frag });
     const o = m.onBeforeCompile; m.onBeforeCompile = s => { o(s); s.fragmentShader = s.fragmentShader.replace('uniform sampler2D tDetail;', 'uniform sampler2D tDetail; uniform sampler2D tC;').replace('float sPaint', 'vec4 dcl = texture2D(tC, vSUv); sCol *= dcl.rgb; diffuseColor.a *= dcl.a * sMt; sMt = 0.0; float sPaint'); }; return m; };
-  M.decal = decal(false); M.decalI = decal(true);
+  M.decal = decal(false); M.decalI = decal(true); M.usa = decal(false, usa, 'U'); M.usaI = decal(true, usa, 'U', ['S_LMAP']);
+  M.usaG = decal(false, usa, 'G', [], 'totalEmissiveRadiance += dcl.rgb * uGrow * uGlow[3] * 0.10 * (1.0 - sDustA);'); // ink on lit cloth: the grow lamps shine through it at night
   // ground sheets fade into the terrain: noise-eaten alpha from the edge attribute
   const ground = (name, alpha) => { const m = sMat(name, [...E, 'S_SOIL', 'S_NOWEAR'], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { normal: `normal = sBump(normal, -vViewPosition, sTri(1.6).g, 0.03);` });
     const o = m.onBeforeCompile; m.onBeforeCompile = s => { o(s); s.fragmentShader = s.fragmentShader.replace('float sPaint', alpha + '\nfloat sPaint').replace('diffuseColor.rgb *= sCol;', 'diffuseColor.rgb *= sCol * gK;'); }; return m; };
@@ -259,6 +308,7 @@ export async function createWorld(G) {
       if (mn === 'glass') o.renderOrder = 3; if (mn === 'membrane') o.renderOrder = 2; if (mn === 'decal') o.renderOrder = 1;
     }
   }
+  if (usa) try { markings(groups, M, root); } catch (e) { console.warn('[world] markings', e); }
   const take = n => { const g = groups[n]; if (g) src.remove(g); return g?.children.map(m => ({ m, geo: floatGeo(m), mat: m.material, name: m.userData.mat })) ?? []; };
   const o4 = new THREE.Object3D();
   // berm
@@ -365,7 +415,7 @@ export async function createWorld(G) {
   let snap = true; // first applies jump straight to the state, later ones animate
   W.setState = (id, v) => {
     const same = W.state[id] === v; W.state[id] = v; let m;
-    if ((m = /^panel_(\d)$/.exec(id))) { const p = PANELS[+m[1]]; if (!p) return; p.kt = v === 'scattered' ? 0 : 1; p.dt = v === 'ok' ? .06 : v === 'dusty' ? .72 : .80; if (snap) { p.k = p.kt; p.d = p.dt; } p.live = true; const q = p.kt ? p.ok : p.sc; items.get(id).pos.set(q.p.x, gy(q.p.x, q.p.z) + (p.kt ? 1.05 : .7), q.p.z); const c = PC[+m[1]]; c.x = q.p.x; c.z = q.p.z; c.yaw = p.kt ? 0 : new THREE.Euler().setFromQuaternion(q.q, 'YXZ').y; c.hx = p.kt ? 1.55 : 1.5; c.hz = p.kt ? .8 : .7; return; }
+    if ((m = /^panel_(\d)$/.exec(id))) { const p = PANELS[+m[1]]; if (!p) return; p.kt = v === 'scattered' ? 0 : 1; p.dt = v === 'ok' ? .06 : v === 'dusty' ? .72 : .80; if (snap) { p.k = p.kt; p.d = p.dt; } p.live = true; const q = p.kt ? p.ok : p.sc; items.get(id).pos.set(q.p.x, gy(q.p.x, q.p.z) + (p.kt ? 1.05 : .7), q.p.z); const c = PC[+m[1]]; c.x = q.p.x; c.z = q.p.z; c.yaw = p.kt ? 0 : new THREE.Euler().setFromQuaternion(q.q, 'YXZ').y; c.hx = p.kt ? 1.55 : [1.5, 1.5, .4][m[1] % 3]; c.hz = p.kt ? .8 : [.5, .2, 1.05][m[1] % 3]; /* on its back, on its face, on end */ return; }
     if ((m = /^breach_(\d)$/.exec(id))) { const o = v !== 'patched'; for (const [k, s] of [['open', o], ['patched', !o]]) if (groups[`breach_${m[1]}_${k}`]) groups[`breach_${m[1]}_${k}`].visible = s; if (+m[1] === 1) U.uTearOpen.value = o ? 1 : 0; return; }
     if ((m = /^planter_(\d)$/.exec(id))) { const p = PL[+m[1]]; if (!p) return; const n = typeof v === 'object' ? v.g ?? 0 : +v || 0; if (p.t !== n || !p.seen) { p.t = n; if (snap || !p.seen) p.g = n; p.seen = true; cropDirty = true; } return; }
     if (id === 'mast') { T.mast = v === 'up' ? 1 : 0; if (snap) S.mast = T.mast; }
@@ -379,24 +429,24 @@ export async function createWorld(G) {
   if (P0.has('lights')) W.setState('lights', +P0.get('lights')), S.lights = T.lights; layPanels();
 
   /* ---------------------------------------------------------------- screens ---------------------------------------------- */
-  const ink = '#cfe9e1', dim = '#5f8f88', teal = '#58d6c2', amb = '#ffb13d', red = '#ff5a45', bg = '#071314', FNT = '"Inter","Segoe UI",system-ui,sans-serif', MONO = '"JetBrains Mono",ui-monospace,monospace';
+  const ink = '#e6edf8', dim = '#7f97bd', teal = '#6fb0ff', amb = '#ffb13d', red = '#ff5a4a', bg = '#060e1f', FNT = '"Inter","Segoe UI",system-ui,sans-serif', MONO = '"JetBrains Mono",ui-monospace,monospace';
   const hist = [...Array(60)].map((_, i) => .5 + .4 * Math.sin(i * .21) + .08 * Math.sin(i * 1.7));
   function drawScreens() {
     const st = G.survival?.st, s = G.survival?.s, hr = G.time.hour, hh = String(Math.floor(hr)).padStart(2, '0'), mm = String(Math.floor(hr % 1 * 60)).padStart(2, '0'), off = S.lights < .03, blink = Math.floor(G.time.elapsed * 1.4) % 2;
-    cx.fillStyle = '#020505'; cx.fillRect(0, 0, 1024, 1024); if (off) { scrTex.needsUpdate = true; return; }
-    const pane = (x, y, w, h, title, col = teal) => { cx.save(); cx.translate(x, y); cx.beginPath(); cx.rect(2, 2, w - 4, h - 4); cx.clip(); cx.fillStyle = bg; cx.fillRect(0, 0, w, h); cx.fillStyle = col; cx.fillRect(14, 14, 5, 18); cx.font = `600 17px ${FNT}`; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(title, 27, 24); };
-    const end = () => cx.restore(), txt = (t, x, y, sz = 16, c = ink, f = FNT, al = 'left', wt = 500) => { cx.font = `${wt} ${sz}px ${f}`; cx.fillStyle = c; cx.textAlign = al; cx.fillText(t, x, y); }, bar = (x, y, w, h, v, c) => { cx.fillStyle = '#12302f'; cx.fillRect(x, y, w, h); cx.fillStyle = c; cx.fillRect(x, y, w * clamp(v), h); };
+    cx.fillStyle = '#02040a'; cx.fillRect(0, 0, 1024, 1024); if (off) { scrTex.needsUpdate = true; return; }
+    const pane = (x, y, w, h, title, col = teal) => { cx.save(); cx.translate(x, y); cx.beginPath(); cx.rect(2, 2, w - 4, h - 4); cx.clip(); cx.fillStyle = bg; cx.fillRect(0, 0, w, h); cx.textBaseline = 'middle'; cx.fillStyle = '#0d2450'; cx.fillRect(0, 0, w, 42); cx.fillStyle = col === teal ? '#c8283c' : col; cx.fillRect(0, 42, w, 2); cx.fillRect(14, 14, 5, 18); cx.fillStyle = col === teal ? ink : col; cx.font = `600 17px ${FNT}`; cx.textAlign = 'left'; cx.fillText(title, 27, 24); if (w > 300) { cx.font = `800 16px ${FNT}`; cx.fillStyle = '#a9c4ee'; cx.textAlign = 'right'; cx.fillText('NASA', w - 18, 24); } };
+    const end = () => cx.restore(), txt = (t, x, y, sz = 16, c = ink, f = FNT, al = 'left', wt = 500) => { cx.font = `${wt} ${sz}px ${f}`; cx.fillStyle = c; cx.textAlign = al; cx.fillText(t, x, y); }, bar = (x, y, w, h, v, c) => { cx.fillStyle = '#16294a'; cx.fillRect(x, y, w, h); cx.fillStyle = c; cx.fillRect(x, y, w * clamp(v), h); };
     const batt = st ? st.battery / st.batteryCap : .62, solar = st?.solarNow ?? 2.4, o2 = st ? st.o2 / st.o2Cap : .5, water = st ? st.water / st.waterCap : .5, press = st?.pressure ?? 23, bad = v => v < .2 ? red : v < .4 ? amb : teal;
     pane(0, 0, 512, 320, 'POWER'); txt(`${Math.round(batt * 100)}%`, 26, 92, 74, bad(batt), FNT, 'left', 300); txt(`${(batt * (st?.batteryCap ?? 42)).toFixed(1)} kWh stored`, 28, 142, 17, dim); txt(`${solar.toFixed(1)} kW in`, 486, 80, 26, ink, FNT, 'right', 400); 
-    (st?.panels ?? PANELS.map((p, i) => ({ up: p.kt, dust: p.d }))).forEach((p, i) => { const x = 28 + (i % 4) * 58 + 226, y = 118 + (i >> 2) * 34; cx.fillStyle = !p.up ? '#3a1712' : p.dust > .3 ? '#6b4a1c' : '#176e63'; cx.fillRect(x, y, 48, 24); if (!p.up) { cx.strokeStyle = red; cx.beginPath(); cx.moveTo(x + 4, y + 4); cx.lineTo(x + 44, y + 20); cx.stroke(); } }); cx.strokeStyle = teal; cx.lineWidth = 2; cx.beginPath(); hist.forEach((v, i) => cx.lineTo(26 + i * 7.8, 296 - v * 84)); cx.stroke(); cx.lineTo(26 + 59 * 7.8, 300); cx.lineTo(26, 300); cx.fillStyle = 'rgba(88,214,194,.12)'; cx.fill(); end();
+    (st?.panels ?? PANELS.map((p, i) => ({ up: p.kt, dust: p.d }))).forEach((p, i) => { const x = 28 + (i % 4) * 58 + 226, y = 118 + (i >> 2) * 34; cx.fillStyle = !p.up ? '#3a1712' : p.dust > .3 ? '#6b4a1c' : '#1f5cb8'; cx.fillRect(x, y, 48, 24); if (!p.up) { cx.strokeStyle = red; cx.beginPath(); cx.moveTo(x + 4, y + 4); cx.lineTo(x + 44, y + 20); cx.stroke(); } }); cx.strokeStyle = teal; cx.lineWidth = 2; cx.beginPath(); hist.forEach((v, i) => cx.lineTo(26 + i * 7.8, 296 - v * 84)); cx.stroke(); cx.lineTo(26 + 59 * 7.8, 300); cx.lineTo(26, 300); cx.fillStyle = 'rgba(111,176,255,.13)'; cx.fill(); end();
     pane(512, 0, 512, 320, 'COMMS', T.mast ? teal : red); const up = !!T.mast; cx.strokeStyle = up ? teal : '#4a2a26'; cx.lineWidth = 1.6; for (let k = 0; k < 3; k++) { cx.beginPath(); for (let i = 0; i <= 120; i++) { const n = Math.sin(i * .9 + k * 9 + G.time.elapsed * 7) * Math.sin(i * 2.31 + k + G.time.elapsed * 3); cx.lineTo(26 + i * 3.84, 150 + k * 18 - 18 + n * (up ? 30 * Math.exp(-(((i - 60) / 16) ** 2)) + 4 : 7)); } cx.stroke(); } txt(up ? 'Carrier locked' : blink ? 'No carrier' : '', 26, 70, 34, up ? ink : red, FNT, 'left', 400); txt('MAST', 26, 262, 14, dim); txt(up ? 'raised' : 'down', 26, 284, 18, up ? teal : red); txt('RELAY ORBITER', 170, 262, 14, dim); txt('silent', 170, 284, 18, amb); txt('WAYFARER', 360, 262, 14, dim); txt('inbound', 360, 284, 18, ink); end();
-    pane(0, 320, 512, 320, 'WEATHER'); const d = G.env?.dust ?? 0, wnd = G.env?.wind?.length?.() ?? 4, t = G.survival?.stats && G.survival.temp != null ? G.survival.temp : -40 + 25 * Math.cos((hr - 13.5) / 24 * 6.283); txt(`${Math.round(t)}°`, 26, 96, 78, ink, FNT, 'left', 300); txt(d > .5 ? 'Dust storm' : d > .2 ? 'Dust rising' : 'Clear, tau 0.6', 28, 150, 19, d > .5 ? red : d > .2 ? amb : dim); txt('Wind', 260, 70, 15, dim); txt(`${wnd.toFixed(1)} m/s`, 260, 96, 28, ink); txt('Pressure', 390, 70, 15, dim); txt('7.1 hPa', 390, 96, 28, ink); for (let i = 0; i < 24; i++) { const v = .5 + .45 * Math.cos((i - 13.5) / 24 * 6.283); cx.fillStyle = Math.floor(hr) === i ? amb : '#1d5a55'; cx.fillRect(28 + i * 19.2, 296 - v * 110, 13, v * 110); } end();
-    pane(512, 320, 512, 320, 'JEZERO, 1 KM'); cx.strokeStyle = '#1b4a47'; cx.lineWidth = 1.4; for (let k = 0; k < 9; k++) { cx.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283, r = 24 + k * 22 + 9 * Math.sin(a * 3 + k * .7) + 6 * Math.sin(a * 5 - k); cx.lineTo(300 + Math.cos(a) * r * 1.35, 178 + Math.sin(a) * r * .8); } cx.stroke(); } cx.fillStyle = teal; cx.beginPath(); cx.arc(300, 178, 6, 0, 7); cx.fill(); txt('Cairn', 312, 176, 15, ink); txt('Delta top', 60, 74, 15, amb); cx.fillStyle = amb; cx.fillRect(46, 70, 7, 7); const pp = G.player?.pos; if (pp && blink) { cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(clamp(300 + pp.x * .5, 10, 500), clamp(178 + pp.z * .5, 44, 310), 4, 0, 7); cx.fill(); } end();
+    pane(0, 320, 512, 320, 'WEATHER'); const d = G.env?.dust ?? 0, wnd = G.env?.wind?.length?.() ?? 4, t = G.survival?.stats && G.survival.temp != null ? G.survival.temp : -40 + 25 * Math.cos((hr - 13.5) / 24 * 6.283); txt(`${Math.round(t)}°`, 26, 96, 78, ink, FNT, 'left', 300); txt(d > .5 ? 'Dust storm' : d > .2 ? 'Dust rising' : 'Clear, tau 0.6', 28, 150, 19, d > .5 ? red : d > .2 ? amb : dim); txt('Wind', 260, 70, 15, dim); txt(`${wnd.toFixed(1)} m/s`, 260, 96, 28, ink); txt('Pressure', 390, 70, 15, dim); txt('7.1 hPa', 390, 96, 28, ink); for (let i = 0; i < 24; i++) { const v = .5 + .45 * Math.cos((i - 13.5) / 24 * 6.283); cx.fillStyle = Math.floor(hr) === i ? amb : '#27508f'; cx.fillRect(28 + i * 19.2, 296 - v * 110, 13, v * 110); } end();
+    pane(512, 320, 512, 320, 'JEZERO, 1 KM'); cx.strokeStyle = '#274a80'; cx.lineWidth = 1.4; for (let k = 0; k < 9; k++) { cx.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283, r = 24 + k * 22 + 9 * Math.sin(a * 3 + k * .7) + 6 * Math.sin(a * 5 - k); cx.lineTo(300 + Math.cos(a) * r * 1.35, 178 + Math.sin(a) * r * .8); } cx.stroke(); } cx.fillStyle = teal; cx.beginPath(); cx.arc(300, 178, 6, 0, 7); cx.fill(); txt('Cairn', 312, 176, 15, ink); txt('Delta top', 60, 74, 15, amb); cx.fillStyle = amb; cx.fillRect(46, 70, 7, 7); const pp = G.player?.pos; if (pp && blink) { cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(clamp(300 + pp.x * .5, 10, 500), clamp(178 + pp.z * .5, 44, 310), 4, 0, 7); cx.fill(); } end();
     const small = (x, y, t_, v, u, k, c) => { pane(x, y, 256, 192, t_, c); txt(v, 24, 88, 52, c, FNT, 'left', 300); txt(u, 26, 130, 16, dim); bar(26, 156, 204, 10, k, c); end(); };
     small(0, 640, 'OXYGEN', `${(o2 * (st?.o2Cap ?? 8)).toFixed(1)}`, T.oxygenator ? 'kg, stack running' : 'kg, stack idle', o2, bad(o2)); small(256, 640, 'WATER', `${Math.round(water * (st?.waterCap ?? 60))}`, 'litres', water, bad(water)); small(512, 640, 'BATTERY', `${Math.round(batt * 100)}%`, `${solar.toFixed(1)} kW solar`, batt, bad(batt));
     pane(768, 640, 256, 192, `SOL ${G.time.sol}`); txt(`${hh}:${mm}`, 24, 100, 70, ink, FNT, 'left', 300); txt('local mean solar', 26, 152, 15, dim); end();
     pane(0, 832, 256, 192, 'AIRLOCK', S.doorOuter > .1 ? red : teal); txt(S.doorOuter > .1 ? 'Vacuum' : 'Holding', 24, 86, 38, S.doorOuter > .1 ? red : ink, FNT, 'left', 400); txt(`cabin ${press.toFixed(0)} kPa`, 26, 130, 18, press < 15 ? amb : dim); bar(26, 156, 204, 10, press / 40, press < 15 ? amb : teal); end();
-    pane(256, 832, 256, 192, 'PRINT 0418', amb); txt('62%', 24, 90, 52, ink, FNT, 'left', 300); txt('hose barb, 3 h left', 26, 130, 16, dim); bar(26, 156, 204, 10, .62, amb); end(); pane(512, 832, 256, 192, 'GREENHOUSE'); const pg = st?.planters?.map(p => p.g) ?? PL.map(p => p.t); pg.forEach((g, i) => { bar(26 + i * 35, 60, 26, 70, 1, '#12302f'); cx.fillStyle = g > .9 ? '#d7e04a' : teal; cx.fillRect(26 + i * 35, 130 - 70 * g, 26, 70 * g); }); txt(st?.breaches?.[1] ?? U.uTearOpen.value ? 'losing pressure' : 'sealed, 21 C', 26, 156, 16, st?.breaches?.[1] ?? U.uTearOpen.value ? red : dim); end();
+    pane(256, 832, 256, 192, 'PRINT 0418', amb); txt('62%', 24, 90, 52, ink, FNT, 'left', 300); txt('hose barb, 3 h left', 26, 130, 16, dim); bar(26, 156, 204, 10, .62, amb); end(); pane(512, 832, 256, 192, 'GREENHOUSE'); const pg = st?.planters?.map(p => p.g) ?? PL.map(p => p.t); pg.forEach((g, i) => { bar(26 + i * 35, 60, 26, 70, 1, '#16294a'); cx.fillStyle = g > .9 ? '#d7e04a' : teal; cx.fillRect(26 + i * 35, 130 - 70 * g, 26, 70 * g); }); txt(st?.breaches?.[1] ?? U.uTearOpen.value ? 'losing pressure' : 'sealed, 21 C', 26, 156, 16, st?.breaches?.[1] ?? U.uTearOpen.value ? red : dim); end();
     pane(768, 832, 256, 192, 'LOG'); ['Rinse trays 1 to 6', 'Check glove seal', 'Oil the good door', 'Talk less to plants'].forEach((l, i) => txt(l, 26, 62 + i * 30, 16, i === 2 ? dim : ink)); end(); W.onScreens?.(cx, 1024); scrTex.needsUpdate = true;
   }
   drawScreens();
@@ -422,9 +472,9 @@ export async function createWorld(G) {
   const sfx = (n, o) => { try { G.audio?.play?.(n, o); } catch { /* optional */ } }, fx = (k, p, o) => { try { G.fx?.burst?.(k, p, o); } catch { /* optional */ } };
   function autoDoors(dt) {
     if (manualDoor || !G.player?.pos) return; const p = G.player.pos, near = Math.abs(p.x) < 1.8, inA = Math.abs(p.x) < 1.35 && p.z > 4.72 && p.z < 7.30 && p.y > .3; const nO = near && p.z > 6.9 && p.z < 9.9, nI = near && p.z > 2.7 && p.z < 5.1;
-    if (cyc > 0) { cyc -= dt; if (cyc <= 0) { lock = lock === 'out' ? 'hab' : 'out'; if (lock === 'hab') T.doorInner = 1; else T.doorOuter = 1; sfx('door', { pos: p3.set(0, 1.7, lock === 'hab' ? 4.4 : 7.6) }); } return; }
+    if (cyc > 0) { const c0 = cyc; cyc -= dt; if (c0 > 1.6 && cyc <= 1.6) { sfx('airlock_clunk', { pos: p }); sfx('airlock_hiss', { pos: p, delay: .25 }); fx('vent', p3.set(1.1, 2.6, 5.2), { dir: new V3(-.6, -1, .2), scale: .6 }); fx('vent', p3.set(-1.1, 2.6, 6.6), { dir: new V3(.6, -1, -.2), scale: .6 }); } /* shut, latched, then the air moves */ if (cyc <= 0) { lock = lock === 'out' ? 'hab' : 'out'; if (lock === 'hab') T.doorInner = 1; else T.doorOuter = 1; sfx('door', { pos: p3.set(0, 1.7, lock === 'hab' ? 4.4 : 7.6) }); } return; }
     if (inA) { // whichever side let us in decides which way to cycle
-      const open = T.doorOuter ? 'out' : T.doorInner ? 'hab' : lock; const other = open === 'out' ? p.z < 6.95 : p.z > 5.05; if (other && !W.cycled) { W.cycled = true; lock = open; T.doorOuter = T.doorInner = 0; cyc = 2.6; sfx('airlock_clunk', { pos: p }); sfx('airlock_hiss', { pos: p, delay: .5 }); fx('vent', p3.set(1.1, 2.6, 5.2), { dir: new V3(-.6, -1, .2), scale: .6 }); fx('vent', p3.set(-1.1, 2.6, 6.6), { dir: new V3(.6, -1, -.2), scale: .6 }); G.events.emit('airlock', { to: open === 'out' ? 'in' : 'out' }); }
+      const open = T.doorOuter ? 'out' : T.doorInner ? 'hab' : lock; const other = open === 'out' ? p.z < 6.95 : p.z > 5.05; if (other && !W.cycled) { W.cycled = true; lock = open; T.doorOuter = T.doorInner = 0; cyc = 2.6; sfx('door', { pos: p3.set(0, 1.7, open === 'out' ? 7.6 : 4.4) }); G.events.emit('airlock', { to: open === 'out' ? 'in' : 'out' }); }
       return; }
     W.cycled = false; const wo = nO && !(S.doorInner > .05) ? 1 : 0, wi = nI && !(S.doorOuter > .05) ? 1 : 0; if (wo && !T.doorOuter) sfx('door', { pos: p3.set(0, 1.7, 7.6) }); if (wi && !T.doorInner) sfx('door', { pos: p3.set(0, 1.7, 4.4) }); T.doorOuter = wo; T.doorInner = wi;
   }
@@ -473,7 +523,7 @@ export async function createWorld(G) {
     // mast: heavy, slow at first
     if (S.mast !== T.mast) S.mast = clamp(S.mast + Math.sign(T.mast - S.mast) * dt / 5); if (groups.mast) { const e = S.mast * S.mast * (3 - 2 * S.mast), fell = 1 - e; groups.mast.rotation.set(-1.535 * fell * Math.cos(.7), 0, 1.535 * fell * Math.sin(.7)); groups.mast.position.y = gy(ORIGIN.mast[0], ORIGIN.mast[2]) + .14 + .16 * fell; }
     if (W.rotor) W.rotor.rotation.y += dt * (env.wind?.length?.() ?? 4) * 1.3;
-    let mv = false; for (const p of PANELS) if (p.k !== p.kt || Math.abs(p.d - p.dt) > .002) { p.k = clamp(p.k + Math.sign(p.kt - p.k) * Math.min(dt / 1.6, Math.abs(p.kt - p.k))); p.d = damp(p.d, p.dt, 2.2, dt); mv = true; } if (mv) layPanels();
+    let mv = false; for (const p of PANELS) if (p.k !== p.kt || Math.abs(p.d - p.dt) > .002) { p.k = clamp(p.k + Math.sign(p.kt - p.k) * Math.min(dt / 1.85, Math.abs(p.kt - p.k))); p.d = damp(p.d, p.dt, 2.2, dt); mv = true; } if (mv) layPanels();
     for (const p of PL) if (Math.abs(p.g - p.t) > .003) { p.g = damp(p.g, p.t, 1.2, dt); cropDirty = true; } if (cropDirty && (frames % 3 === 0 || snap)) { layCrops(); cropDirty = false; }
     autoDoors(dt);
 

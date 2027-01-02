@@ -253,7 +253,7 @@ void main() {
   vec3 p, v = uWind; float a = 1.0, s; float B;
   #if MODE == 0
     B = 10.0; vec3 q = fract(g0.xyz + (uDrift * (0.25 + 0.3 * g0.w) - cameraPosition) / B); p = cameraPosition + (q - 0.5) * B;
-    p += 0.12 * vec3(sin(uTime * 0.7 + g0.w * 40.0), sin(uTime * 0.53 + g0.x * 50.0), cos(uTime * 0.61 + g0.y * 30.0));
+    float e1 = uTime * 0.6 - dot(p, vec3(0.9, 0.5, 0.7)); p += 0.13 * vec3(sin(e1), 0.7 * sin(e1 * 1.0 + 1.3 + p.y), cos(e1)); // neighbours ride the same slow eddy
     v = uWind * 0.3; s = 0.0022 + 0.003 * g0.w * g0.w; vec3 e = abs(q - 0.5) * 2.0; a = (1.0 - smoothstep(0.6, 1.0, max(e.x, max(e.y, e.z))));
   #elif MODE == 1
     B = 30.0; float sp = 0.55 + 0.6 * g0.w; vec2 q = fract(g0.xy + (uDrift.xz * sp - cameraPosition.xz) / B); p.xz = cameraPosition.xz + (q - 0.5) * B;
@@ -263,7 +263,7 @@ void main() {
     a *= step(g0.w * 0.98, uAmt);
   #else
     B = 16.0; float sp = 0.85 + 0.5 * g0.w; vec3 q = fract(g0.xyz + (uDrift * sp - cameraPosition) / B); p = cameraPosition + (q - 0.5) * B;
-    p.y += 0.25 * sin(uTime * 3.0 + g0.w * 60.0 + p.x); v = uWind * sp; v.y = 0.75 * cos(uTime * 3.0 + g0.w * 60.0 + p.x);
+    vec2 kw = vec2(0.34, 0.26); float e1 = dot(p.xz, kw) - uTime * 1.5; v = uWind * sp; p.y += 0.28 * sin(e1); v.y = 0.28 * (dot(v.xz, kw) - 1.5) * cos(e1); // the sheet of sand rises and dips together
     s = 0.0022 + 0.0045 * g0.w * g0.w * g0.w; vec3 e = abs(q - 0.5) * 2.0; a = (1.0 - smoothstep(0.5, 1.0, max(e.x, max(e.y, e.z)))); a *= step(g0.y, uAmt) * 0.9;
   #endif
   vec3 vp = (viewMatrix * vec4(p, 1.0)).xyz, vv = mat3(viewMatrix) * v; float z = -vp.z;
@@ -367,7 +367,7 @@ float hash(vec2 p) { ivec2 q = ivec2(p) & 3; int a = q.x ^ q.y; return float(((a
 #if KIND == 0 // dust devil
 float dens(vec3 q, bool fine) {
   float R = uB.x, H = uA.w, y = q.y / H; if (y > 1.0) return 0.0; y = max(y, 0.0);
-  vec2 ax = uC2.xy * y * y * H + R * vec2(sin(y * 6.0 + uTime * 0.55 + uB.w), cos(y * 4.6 + uTime * 0.41)) * 0.9 * y;
+  vec2 ax = uC2.xy * y * y * H + R * vec2(sin(y * 5.4 - uTime * 0.5 + uB.w), cos(y * 5.4 - uTime * 0.5 + uB.w)) * 0.9 * y; // one corkscrew climbing the column
   vec2 p = q.xz - ax; float r = length(p); float rho = R * (0.26 + 0.12 * exp(-y * 30.0) + 0.95 * pow(y, 0.62));
   float reach = max(rho * 1.9, R * 3.2 * exp(-q.y / (R * 0.5))); if (r > reach) return 0.0;
   float an = uTime * 1.9 - y * 9.0 + uB.w, c = cos(an), s = sin(an); vec2 pr = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
@@ -454,12 +454,12 @@ void main() {
     if (along > -uDev[i].w && hgt < uDev2[i].y) { float w = 0.5 + 1.1 * clamp(hgt / uDev2[i].y, 0.0, 1.0); dark += uDev2[i].x * 0.42 * exp(-off * off / (w * w)) * (1.0 - smoothstep(0.4, 1.0, hgt / uDev2[i].y)); } }
   if (uAir.x > 0.01 && ground && tS < 260.0) { // sand snakes: integrate a thin layer back from the surface hit
     float g0 = gh(P.xz, P.y), hP = P.y - g0; float mu = max(-rd.y, 0.015); vec2 wd = uWDir.xy; float H = 0.05 + 0.13 * uAir.x; float tau = 0.0, prev = 0.0;
-    vec2 u0 = vec2(dot(P.xz, wd), dot(P.xz, vec2(-wd.y, wd.x))); float gust = smoothstep(0.04, 0.42, textureLod(tStr, vec2(u0.x / 160.0 - uSOff.z, u0.y / 90.0), 2.0).r + uAir.x * 0.6 - 0.16);
+    vec2 u0 = vec2(dot(P.xz - ro.xz, wd), dot(P.xz - ro.xz, vec2(-wd.y, wd.x))) + uWDir.zw; float gust = smoothstep(0.04, 0.42, textureLod(tStr, vec2(u0.x / 160.0 - uSOff.z, u0.y / 90.0), 2.0).r + uAir.x * 0.6 - 0.16);
     if (hP < 1.6 && gust > 0.01) {
       for (int k = 0; k < SNAKE; k++) {
         float hh = H * 0.28 * pow(1.75, (float(k) + 0.35 * j) * SNAKE_K) - H * 0.25; float s = min(hh / mu, 1.2 + 0.05 * tS) ; vec3 q = P - rd * s; float ds = max(s - prev, 0.0); prev = s; if (s > tS) break;
         float h = max(q.y - gh(q.xz, g0), 0.0);
-        vec2 u = vec2(dot(q.xz, wd), dot(q.xz, vec2(-wd.y, wd.x)));
+        vec2 u = vec2(dot(q.xz - ro.xz, wd), dot(q.xz - ro.xz, vec2(-wd.y, wd.x))) + uWDir.zw;
         float lod = clamp(log2(tS * 0.12), 0.0, 5.0);
         float n = textureLod(tStr, vec2(u.x / 17.0 - uSOff.x, u.y / 6.5 + 0.02 * sin(uTime * 0.5 + u.x * 0.15)), lod).r;
         float n2 = textureLod(tStr, vec2(u.x / 41.0 - uSOff.y + 0.31, u.y / 15.0 + 0.57), max(lod - 1.0, 0.0)).r;
@@ -477,7 +477,7 @@ void main() {
     float tp = 0.8, sh = 1.0; bool tap = true; t = 0.8 * pow(k, j);
     for (int i = 0; i < STEPS; i++) {
       if (t > far || T2 < 0.02) break; vec3 q = ro + rd * t; float dl = t - tp; tp = t; float h = max(q.y - gh(q.xz, ro.y - 1.8), 0.0);
-      vec3 u = vec3(dot(q.xz, uWDir.xy), q.y, dot(q.xz, vec2(-uWDir.y, uWDir.x)));
+      vec3 u = vec3(dot(q.xz - ro.xz, uWDir.xy) + uWDir.z, q.y, dot(q.xz - ro.xz, vec2(-uWDir.y, uWDir.x)) + uWDir.w);
       dl = max(dl, 0.0); float n = n3(vec3(u.x / 46.0 - uSOff.x * 0.38, u.y / 17.0 + 0.1 * sin(uTime * 0.2), u.z / 24.0)); float m = n3(vec3(u.x / 15.0 - uSOff.x * 1.18, u.y / 6.5, u.z / 7.5) + 0.4 * n); m = mix(m, 0.46, smoothstep(2.0, 7.0, dl)); n = mix(n, 0.45, smoothstep(9.0, 26.0, dl));
       float d = smoothstep(0.42, 0.86, n * 0.68 + m * 0.42) * (0.30 + 1.4 * exp(-h / 2.6)) * uAir.y * uAir.y * 0.17;
       if (d * dl < 0.0004) { t *= k; continue; }
@@ -601,9 +601,9 @@ export async function createFx(G) {
     },
     debris(p, d, v, k, o) { const g = floorY(p), n = o.count ?? 24; for (let i = 0; i < n; i++) { cone(d, .8, t1); const sp = rr(.6, 3.4) * k; grains.emit(time + rr(0, .04), p.x, p.y, p.z, v.x + t1.x * sp, v.y + t1.y * sp, v.z + t1.z * sp, rr(.008, .035) * k, g, rr(1.5, 4), 1, o.color ?? ROCK, rr(.8, 1.8)); } },
     wheel(p, d, v, k, o) { // called at a rate by the emitter
-      const g = floorY(p), sp = Math.hypot(v.x, v.z), r = o.rate ?? 1, q = puff(p.x + rs(.12), g + .12, p.z + rs(.12), v.x * .22 - d.x * .3 + rs(.4), rr(.25, .8) * (0.4 + r), v.z * .22 - d.z * .3 + rs(.4), .35 * k, rr(1.5, 2.6) * k * (.6 + .5 * r), rr(1.8, 3.6), clamp(.12 + .3 * r) * .95, g);
+      const g = floorY(p), sp = Math.hypot(v.x, v.z), r = o.rate ?? 1, j = .12 + .28 * Math.min(1, sp / 5), q = puff(p.x + rs(.12), g + .12, p.z + rs(.12), v.x * .22 - d.x * .3 + rs(j), rr(.25, .8) * (0.4 + r), v.z * .22 - d.z * .3 + rs(j), .35 * k, rr(1.5, 2.6) * k * (.6 + .5 * r), rr(1.8, 3.6), clamp(.12 + .3 * r) * .95, g);
       q.drag = 1.4; q.settle = .06; q.wind = .45; q.atlas = rnd() < .35 ? 1 : 0; P.emit();
-      const m = 3 + 8 * r | 0; for (let i = 0; i < m; i++) { const f = rr(.15, .75) * Math.max(sp, 1.2); grains.emit(time + rr(0, .04), p.x + rs(.13), g + .05, p.z + rs(.13), v.x * .35 - v.x / (sp || 1) * f + rs(.35), rr(.5, 1.2) * (.8 + sp * .28), v.z * .35 - v.z / (sp || 1) * f + rs(.35), rr(.003, .010), g, rr(.9, 2.4), 0, SAND, rr(.55, 1.3)); }
+      const m = 3 + 8 * r | 0; for (let i = 0; i < m; i++) { const f = rr(.15, .75) * Math.max(sp, 1.2); grains.emit(time + rr(0, .04), p.x + rs(.13), g + .05, p.z + rs(.13), v.x * .35 - v.x / (sp || 1) * f + rs(j), rr(.5, 1.2) * (.8 + sp * .28), v.z * .35 - v.z / (sp || 1) * f + rs(j), rr(.003, .010), g, rr(.9, 2.4), 0, SAND, rr(.55, 1.3)); }
     },
     retro(p, d, v, k, o) { const g = floorY(p), a = rnd() * TAU, sp = rr(6, 14) * k, q = puff(p.x + Math.cos(a) * 1.5, g + .3, p.z + Math.sin(a) * 1.5, Math.cos(a) * sp, rr(.3, 1.5), Math.sin(a) * sp, 1.2 * k, rr(4, 8) * k, rr(1.8, 4), .4, g); q.atlas = 1; q.drag = 1.1; q.wind = .3; P.emit(); },
   };
@@ -629,7 +629,7 @@ export async function createFx(G) {
   }
 
   /* --- dust devils */
-  const devils = []; let nextDevil = 6, nextNear = 150;
+  const lastCam = new V3(), devils = []; let nextDevil = 6, nextNear = 150;
   function dustDevil(x, z, o = {}) {
     const s = o.scale ?? 1; if (devils.length >= 3) devils.shift();
     const d = { pos: new V3(x, gy(x, z), z), radius: rr(4, 8) * s, height: rr(120, 260) * s, life: o.life ?? rr(60, 140), age: 0, vx: o.vx ?? null, vz: o.vz ?? null, seed: rnd() * 9, strength: 0, k: o.strength ?? 1, lx: 0, lz: 0, wob: rnd() * 9 }; devils.push(d); return d;
@@ -638,13 +638,14 @@ export async function createFx(G) {
     const h = G.time.hour, foc = G.player?.pos ?? G.camera.position, active = smooth(9.5, 11, h) * (1 - smooth(15.5, 17, h)) * (1 - smooth(.25, .5, G.env.dust));
     if (active > .3 && !api.noAmbientDevils) {
       nextDevil -= dt; nextNear -= dt;
-      if (nextDevil < 0 && devils.length < 2) { nextDevil = rr(25, 80); const a = rnd() * TAU, r = rr(260, 900); dustDevil(foc.x + Math.cos(a) * r, foc.z + Math.sin(a) * r, { scale: rr(.8, 1.9) }); }
+      if (nextDevil < 0 && devils.length < 2) { nextDevil = rr(25, 80); const w = G.env.wind, a = Math.atan2(-w.z, -w.x) + rs(.75), r = rr(320, 900); dustDevil(foc.x + Math.cos(a) * r, foc.z + Math.sin(a) * r, { scale: rr(.8, 1.9) }); } // they form upwind and come past
       if (nextNear < 0 && devils.length < 3) { nextNear = rr(220, 420); const w = G.env.wind, l = Math.hypot(w.x, w.z) || 1, side = rs(1) > 0 ? 1 : -1; dustDevil(foc.x - w.x / l * 170 - w.z / l * side * 34, foc.z - w.z / l * 170 + w.x / l * side * 34, { scale: rr(.35, .55), life: 75 }); }
     }
     for (let i = devils.length - 1; i >= 0; i--) {
       const d = devils[i]; d.age += dt; if (d.age > d.life) { devils.splice(i, 1); continue; }
-      const w = G.env.wind, wob = d.age * .23 + d.wob, vx = d.vx ?? w.x * .55, vz = d.vz ?? w.z * .55; d.pos.x += (vx + Math.sin(wob) * 1.8) * dt; d.pos.z += (vz + Math.cos(wob * 1.3) * 1.8) * dt; d.pos.y = lerp(d.pos.y, gy(d.pos.x, d.pos.z), 1 - Math.exp(-dt * 2));
-      d.lx = lerp(d.lx, clamp(vx * .02, -.22, .22), dt); d.lz = lerp(d.lz, clamp(vz * .02, -.22, .22), dt); d.strength = d.k * smooth(0, 9, d.age) * (1 - smooth(d.life - 14, d.life, d.age));
+const w = G.env.wind, tx = d.vx ?? w.x * .6, tz = d.vz ?? w.z * .6, sp = Math.hypot(tx, tz), m = Math.sin(d.age * .14 + d.wob) * .28, k = 1 - Math.exp(-dt * .35); if (d.ux === undefined) { d.ux = tx; d.uz = tz; } // carried by the wind, swinging slowly from side to side of it
+      d.ux += (tx - tz * m - d.ux) * k; d.uz += (tz + tx * m - d.uz) * k; const f = .35 + .65 * smooth(0, 9, d.age); d.pos.x += d.ux * f * dt; d.pos.z += d.uz * f * dt; d.pos.y = lerp(d.pos.y, gy(d.pos.x, d.pos.z), 1 - Math.exp(-dt * 2));
+      const ln = 1 - Math.exp(-dt * .5), lk = sp > 9 ? .2 / sp : .022; d.lx += (clamp(d.ux * lk, -.22, .22) - d.lx) * ln; d.lz += (clamp(d.uz * lk, -.22, .22) - d.lz) * ln; d.strength = d.k * smooth(0, 9, d.age) * (1 - smooth(d.life - 14, d.life, d.age));
     }
     for (let i = 0; i < 3; i++) {
       const m = devMeshes[i], d = devils[i], u1 = airU.uDev.value[i], u2 = airU.uDev2.value[i]; if (!d || d.strength < .01) { m.visible = false; u2.x = 0; continue; }
@@ -656,7 +657,8 @@ export async function createFx(G) {
 
   /* --- meteors */
   const meteors = []; let nextMeteor = 8; const mH = new V3(), mT = new V3();
-  function meteor(o = {}) { const a = rnd() * TAU, el = rr(.35, 1.1), R = 9000, c = G.camera.position; const p = new V3(c.x + Math.cos(a) * Math.cos(el) * R, c.y + Math.sin(el) * R, c.z + Math.sin(a) * Math.cos(el) * R); const v = new V3(rs(1), -rr(.25, .8), rs(1)).normalize().multiplyScalar(rr(9000, 16000)); meteors.push({ p, v, t: 0, life: o.life ?? rr(.4, 1.1), i: (o.intensity ?? 1) * Math.pow(rnd(), 2) * 2 + .3, w: rr(7, 13), seed: rnd() }); }
+  // a night has one shower: every trail runs away from the same point in the sky, as they do when a planet crosses an old comet's path
+  function meteor(o = {}) { const sol = Math.floor(G.time?.sol ?? 0), ra = sol * 2.39996 + 1, re = .5 + .45 * Math.abs(Math.sin(sol * 1.7)), a = ra + rs(1.5), el = rr(.35, 1.1), R = 9000, c = G.camera.position; const p = new V3(c.x + Math.cos(a) * Math.cos(el) * R, c.y + Math.sin(el) * R, c.z + Math.sin(a) * Math.cos(el) * R); const v = new V3(-Math.cos(ra) * Math.cos(re) + rs(.05), -Math.sin(re) + rs(.05), -Math.sin(ra) * Math.cos(re) + rs(.05)).normalize().multiplyScalar(rr(11000, 14000)); meteors.push({ p, v, t: 0, life: o.life ?? rr(.4, 1.1), i: (o.intensity ?? 1) * Math.pow(rnd(), 2) * 2 + .3, w: rr(7, 13), seed: rnd() }); }
 
   /* --- airburst sequence */
   let ab = null;
@@ -764,6 +766,7 @@ export async function createFx(G) {
       const indoor = env.indoor ? 1 : 0, out = 1 - indoor, sal = api.forceStreamers ?? smooth(7.2, 17, spd) * (.45 + .55 * smooth(.0, .5, d)) + api.devilProximity * .7;
       motes.set(out * (.55 + .6 * d)); salt.set(out * smooth(6.5, 18, spd + (api.forceStreamers ?? 0) * 12)); blow.set(out * smooth(.12, .8, d)); runHeights(cam);
       const wd = airU.uWDir.value; if (spd > .1) { const a = 1 - Math.exp(-dt * .25); wd.x = lerp(wd.x, w.x / spd, uni.uFrame.value < 3 ? 1 : a); wd.y = lerp(wd.y, w.z / spd, uni.uFrame.value < 3 ? 1 : a); const l = Math.hypot(wd.x, wd.y) || 1; wd.x /= l; wd.y /= l; }
+      { const dx = cam.x - lastCam.x, dz = cam.z - lastCam.z; lastCam.copy(cam); wd.z += dx * wd.x + dz * wd.y; wd.w += dz * wd.x - dx * wd.y; } // the pattern turns about the eye when the wind backs, so it never sweeps sideways
       const so = airU.uSOff.value; so.x += dt * Math.max(spd, 3) * .55 / 17; so.y += dt * Math.max(spd, 3) * .7 / 41; so.z += dt * Math.max(spd, 3) * .9 / 160;
       const h = G.time.hour, ice = api.forceIce ?? smooth(4.6, 6, h) * (1 - smooth(6.9, 8.4, h)) * (1 - smooth(.1, .3, d));
       const sn = out * clamp(sal); airU.uAir.value.set(sn < .12 ? 0 : (sn - .12) / .88, out * smooth(.08, .9, d), out * ice, spd); air.visible = airU.uAir.value.x > .01 || airU.uAir.value.y > .01 || airU.uAir.value.z > .02 || devMeshes[0].visible || devMeshes[1].visible || devMeshes[2].visible;

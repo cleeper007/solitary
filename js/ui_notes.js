@@ -1,4 +1,4 @@
-// Field notes: Tess's sketches of what lives here, the Notes page in the wrist computer, and the small card when something new goes in the book.
+// Field notes: Rodney's sketches of what lives here, the Notes page in the wrist computer, and the small card when something new goes in the book.
 import { h, fill, fmtDist } from './ui.js';
 
 // ------------------------------------------------------------------ sketches, drawn on a 160 x 120 page. ink = pencil, glow = the light they make
@@ -34,7 +34,7 @@ const ART = {
 };
 const DEFS = '<defs><radialGradient id="nt-glow"><stop offset="0" stop-color="var(--teal)" stop-opacity=".42"/><stop offset=".5" stop-color="var(--teal)" stop-opacity=".13"/><stop offset="1" stop-color="var(--teal)" stop-opacity="0"/></radialGradient><filter id="nt-hand" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.200"/></filter></defs>';
 /** an inline svg of one species. blank: only the shape of a guess */
-export const sketch = (id, blank) => { const a = ART[id]?.(); return !a ? '' : `<svg class="sk${blank ? ' blank' : ''}" viewBox="0 0 160 120" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">${DEFS}<g filter="url(#nt-hand)">${blank ? `<path d="${a.sil}" fill="rgba(241,234,220,.075)" stroke="rgba(241,234,220,.34)" stroke-width="1.300" stroke-dasharray="1.500 5.500"/>` : a.art}</g></svg>`; };
+export const sketch = (id, blank) => { const a = ART[id]?.(); return !a ? '' : `<svg class="sk${blank ? ' blank' : ''}" viewBox="0 0 160 120" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">${DEFS}<g filter="url(#nt-hand)">${blank ? `<path d="${a.sil}" fill="rgba(243,241,234,.075)" stroke="rgba(243,241,234,.34)" stroke-width="1.300" stroke-dasharray="1.500 5.500"/>` : a.art}</g></svg>`; };
 
 // map marks for living things, on a 16 x 16 box
 export const ICON = { thread: 'M3 14C3 8 6 5 10 3M6 14C6 9 9 7 13 6M9 14c0-3 2-5 5-5', lantern: 'M8 15V9M4 9C3 4 5 1.500 8 1.500S13 4 12 9Q8 11 4 9z', skimmer: 'M1.500 8C3 4.500 13 4.500 14.500 8S3 11.500 1.500 8zM4 11l-1 3M8 11.500V14M12 11l1 3', drifter: 'M3 8C2 3 5 1.500 8 1.500S14 3 13 8Q8 10 3 8zM5 10c-1 2 1 3 0 5M8 10v5M11 10c1 2-1 3 0 5', glass: 'M8 1.500l5.500 3.200v6.500L8 14.500 2.500 11.200V4.700z', neighbour: 'M2 14C1 7 4 2 8 2s7 5 6 12zM5.500 9q2.500-3 5 0' };

@@ -54,7 +54,7 @@ export async function createRover(G) {
   for (let i = 0; i < 6; i++) {
     const side = i % 2 ? -1 : 1, ax = i >> 1;
     wheels.push({ i, side, ax, name: NAMES[i], local: new THREE.Vector3(side * S.hx, S.r, S.axles[ax]).sub(com),
-      s: S.droop, vis: 0, load: 0, contact: false, om: 0, spin: 0, slip: 0, steer: 0, hit: V(), n: new THREE.Vector3(0, 1, 0), surf: SURF.gravel, trackD: 0, dustT: 0, vf: 0, lastHit: V(), hasLast: false });
+      s: S.droop, vis: 0, load: 0, contact: false, om: 0, spin: 0, slip: 0, loose: 0, steer: 0, hit: V(), n: new THREE.Vector3(0, 1, 0), surf: SURF.gravel, trackD: 0, dustT: 0, vf: 0, lastHit: V(), hasLast: false });
   }
   const up = V(), fw = V(), left = V(), t0 = V(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), F = V(), T = V(), rel = V(), pv = V(), qi = new THREE.Quaternion();
   const HULL = [[0.42, 0.36, 1.55], [-0.42, 0.36, 1.55], [0, 0.40, 0.55], [0, 0.40, -0.55], [0.55, 0.46, -1.6], [-0.55, 0.46, -1.6], [0.72, 2.3, 0.5], [-0.72, 2.3, 0.5], [0.72, 2.3, -0.5], [-0.72, 2.3, -0.5], [0.95, 0.9, 0], [-0.95, 0.9, 0]].map(a => new THREE.Vector3(...a).sub(com));
@@ -71,13 +71,14 @@ export async function createRover(G) {
   function applyAt(f, r) { F.add(f); T.add(t4.crossVectors(r, f)); }
   function velAt(r, out) { return out.crossVectors(w, r).add(v); }
 
+  let steerV = 0, pedal = 0;
   function substep(h, inp) {
     up.set(0, 1, 0).applyQuaternion(q); fw.set(0, 0, 1).applyQuaternion(q); left.set(1, 0, 0).applyQuaternion(q);
     F.set(0, -S.g * S.mass, 0); T.set(0, 0, 0);
     const vF = v.dot(fw), sp = Math.abs(vF);
     // steering
     const lim = S.steerMax * (1 - 0.68 * clamp(sp / S.vmax, 0, 1));
-    api.steer += clamp(inp.x * lim - api.steer, -1.6 * h, 1.6 * h);
+    steerV += clamp(clamp((inp.x * lim - api.steer) * 11, -1.6, 1.6) - steerV, -14 * h, 14 * h); api.steer = clamp(api.steer + steerV * h, -S.steerMax, S.steerMax); // a rack driven by a motor: it winds up, runs, and slows into the angle
     const tanS = Math.tan(api.steer), L = S.axles[0];
     let nc = 0, load = 0, slipMax = 0;
     for (const wh of wheels) {
@@ -212,19 +213,34 @@ export async function createRover(G) {
   api.place = (x, z, yaw = 0, settle = true) => {
     p.set(x, ground(x, z) + S.com[1] + 0.12, z); q.setFromAxisAngle(t0.set(0, 1, 0), yaw);
     normalAt(x, z, t1); qi.setFromUnitVectors(t0.set(0, 1, 0), t1); q.premultiply(qi);
-    v.set(0, 0, 0); w.set(0, 0, 0); for (const wh of wheels) { wh.om = 0; wh.hasLast = false; }
+    v.set(0, 0, 0); w.set(0, 0, 0); for (const wh of wheels) { wh.om = wh.vf = wh.loose = 0; wh.hasLast = false; }
     if (settle) for (let i = 0; i < 300; i++) substep(1 / 120, { x: 0, y: 0, brake: 1 });
-    p0.copy(p); q0.copy(q); api.asleep = settle; api.steer = 0; sync(1); visuals(0); root.updateMatrixWorld(true);
+    p0.copy(p); q0.copy(q); api.asleep = settle; api.steer = steerV = pedal = 0; quiet = 2; for (const k in whip) whip[k] = 0; sync(1); visuals(0); root.updateMatrixWorld(true);
   };
 
   // ---------- visuals
   const eul = new THREE.Euler();
-  const damperT = V(), damperB = V();
+  const damperT = V(), damperB = V(), pv0 = V(), whip = { x: 0, z: 0, vx: 0, vz: 0, ax: 0, az: 0, hy: 0, hv: 0 }; let quiet = 2; // quiet: frames after a placement when velocity says nothing about acceleration
+  /** what rides on top answers to what the chassis really does: the aerial is a stiff wire on a spring, the camera head a slow motor with something to look at */
+  function topside(dt) {
+    if (dt <= 0) return; const g = nodes.whip;
+    if (g) {
+      t0.subVectors(v, pv0).divideScalar(dt); pv0.copy(v); if (quiet > 0) { quiet--; t0.set(0, 0, 0); } qi.copy(root.quaternion).invert(); t0.applyQuaternion(qi); const wv = t1.copy(G.env?.wind ?? t1.set(0, 0, 0)).sub(v).applyQuaternion(qi), k = Math.min(1, dt * 30);
+      whip.ax += (clamp(t0.z, -14, 14) - whip.ax) * k; whip.az += (clamp(t0.x, -14, 14) - whip.az) * k; // the foot moves, the tip stays behind; air past it pushes it back
+      const tx = clamp(-whip.ax * .016 + wv.z * Math.abs(wv.z) * .00016, -.3, .3), tz = clamp(whip.az * .016 - wv.x * Math.abs(wv.x) * .00016, -.3, .3);
+      for (let n = Math.ceil(dt * 120), h = dt / n; n > 0; n--) { whip.vx += ((tx - whip.x) * 100 - whip.vx * 1.7) * h; whip.x += whip.vx * h; whip.vz += ((tz - whip.z) * 100 - whip.vz * 1.7) * h; whip.z += whip.vz * h; }
+      g.rotation.x = whip.x; g.rotation.z = whip.z;
+    }
+    const m = nodes.mast_head; if (!m) return; let a = 0; const P = G.player?.pos;
+    if (api.driving || api.autopilot) a = api.steer * 1.25; else if (P) { const dx = P.x - api.pos.x, dz = P.z - api.pos.z, d = Math.hypot(dx, dz), b = Math.atan2(dx, dz) - api.yaw; if (d < 14 && d > 1.2) { a = Math.atan2(Math.sin(b), Math.cos(b)); if (Math.abs(a) > 2.3) a = 0; } } // driving it looks into the turn; parked it follows whoever walks by, and otherwise faces front
+    const e = a - whip.hy; if (Math.abs(e) < .02 && Math.abs(whip.hv) < .05) whip.hv = 0; else { whip.hv += clamp(Math.sign(e) * Math.min(1.5, Math.sqrt(7 * Math.abs(e)) * .85, Math.abs(e) * 7) - whip.hv, -6 * dt, 6 * dt); whip.hy += whip.hv * dt; }
+    m.rotation.y = whip.hy;
+  }
   function visuals(dt) {
     for (const wh of wheels) {
       const tgt = wh.s; // droop is not instant: the wheel falls at a finite rate
       wh.vis = tgt > wh.vis ? tgt : Math.max(tgt, wh.vis - 1.6 * dt - (dt ? 0 : 1));
-      wh.spin = (wh.spin + wh.om * dt) % (Math.PI * 2);
+      wh.loose = damp(wh.loose, api.asleep ? 0 : wh.contact ? clamp((wh.slip - 2.2) / 1.4, 0, 1) : 1, 9, dt); wh.spin = (wh.spin + (wh.vf / S.r + (wh.om - wh.vf / S.r) * wh.loose) * (api.asleep ? 0 : 1) * dt) % (Math.PI * 2); // with grip it turns exactly as far as the ground goes by; it runs away or locks only when it really lets go
       const arm = nodes['arm_' + wh.name], kn = nodes['knuckle_' + wh.name], wl = nodes['wheel_' + wh.name];
       if (!arm) continue;
       const a0 = arm.userData.a0 ??= 0, dirZ = arm.userData.dirZ ??= (kn.position.z >= 0 ? 1 : -1);
@@ -241,8 +257,7 @@ export async function createRover(G) {
       }
     }
     if (nodes.yoke) nodes.yoke.rotation.z = damp(nodes.yoke.rotation.z, -api.steer / S.steerMax * 0.85, 14, dt || 1);
-    if (nodes.mast_head) nodes.mast_head.rotation.y = damp(nodes.mast_head.rotation.y, api.driving ? api.steer * 0.9 : Math.sin(G.time.elapsed * 0.13) * 0.7, 2, dt);
-    if (nodes.whip) { const s = clamp(-v.dot(fw) * 0.012, -0.14, 0.14); nodes.whip.rotation.x = damp(nodes.whip.rotation.x, s + Math.sin(G.time.elapsed * 9) * 0.012 * clamp(v.length(), 0.2, 3), 8, dt); nodes.whip.rotation.z = Math.sin(G.time.elapsed * 7.3) * 0.01 * clamp(v.length(), 0.2, 3); }
+    topside(dt);
   }
 
   // headlights: one real spot, lamp faces glow
@@ -253,18 +268,19 @@ export async function createRover(G) {
   // ---------- drive tick
   const input = { x: 0, y: 0, brake: 0 };
   let sleepT = 0, wasAir = 0, stormT = 0;
-  function readInput() {
+  function readInput(dt) {
     input.x = input.y = 0; input.brake = 1;
     const o = api.autopilot; if (o) { input.x = o.x || 0; input.y = o.y || 0; input.brake = o.brake || 0; return; }
-    if (!api.driving || !api.enabled) return;
+    if (!api.driving || !api.enabled) { pedal = 0; return; }
     const c = G.controller?.input ?? {}; const m = c.move ?? { x: 0, y: 0 };
     input.x = clamp(-(m.x || 0), -1, 1); input.y = clamp(m.y || 0, -1, 1);       // move.x + is right; +steer is left
     input.brake = c.brake || c.jump ? 1 : 0;
     const vf = v.dot(fw); if (input.y * vf < -0.5) { input.brake = 0.7 * Math.abs(input.y); input.y = 0; }
+    const e = input.y - pedal; pedal += clamp(e, -(Math.abs(input.y) < Math.abs(pedal) ? 9 : 5) * dt, (Math.abs(input.y) < Math.abs(pedal) ? 9 : 5) * dt); if (Math.abs(e) > 0) input.y = Math.abs(pedal) < .02 && !input.y ? 0 : pedal; // a pedal is pressed, not switched: the nose lifts and dips smoothly
   }
   api.update = dt => {
     if (dt > 0) {
-      fw.set(0, 0, 1).applyQuaternion(q); readInput();
+      fw.set(0, 0, 1).applyQuaternion(q); readInput(dt);
       const active = api.driving || api.autopilot;
       if (active && (input.x || input.y || !input.brake)) { api.asleep = false; sleepT = 0; }
       if (!api.asleep) {

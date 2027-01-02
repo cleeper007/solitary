@@ -89,9 +89,12 @@ export async function createHollow(G) {
   function silent(inside) { if (film) { cine(null, {}); done(); } if (inside) { bring(); P.pos.y = height(P.pos.x, P.pos.z); collide(P.pos); P.grounded = true; P.object.position.copy(P.pos); } else { release(); } C?.reset?.(); }
 
   /* ---------------------------------------------------------------- things to use */
-  const holeIt = { id: 'hollow_in', pos: new V3(top.x, top.y, top.z), radius: HOLE.r + 2.9, label: () => 'Climb down', hold: 1.5, anim: 'kneel_work', enabled: () => hole.group.visible && !hole.playing && !H.active && !film, onUse: enter };
-  const outIt = { id: 'hollow_out', pos: ROPE, radius: 1.9, label: () => 'Climb up', hold: 1.2, enabled: () => H.active && !film, onUse: exit };
-  const knockIt = { id: 'neighbour', pos: new V3(STONE.x, -302.3, STONE.z), radius: 2, label: () => 'Knock on the rock', hold: .7, anim: 'interact', enabled: () => H.active && !film && !H.contact, onUse: () => begin() };
+  const holeIt = { id: 'hollow_in', pos: new V3(top.x, top.y, top.z), radius: HOLE.r + 2.9, label: () => 'Climb down', hold: 1.5, anim: 'kneel', go: false, enabled: () => hole.group.visible && !hole.playing && !H.active && !film, onUse: enter };
+  const outIt = { id: 'hollow_out', pos: ROPE, radius: 1.9, label: () => 'Climb up', hold: 1.2, anim: 'climb', enabled: () => H.active && !film, onUse: exit };
+  const knockIt = { id: 'neighbour', pos: new V3(STONE.x, -302.3, STONE.z), radius: 2, label: () => 'Knock on the rock', hold: .7, anim: 'rap',
+    touch() { const p = knockIt.pos, dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || 1; return { x: p.x + dx / d * .46, y: p.y, z: p.z + dz / d * .46 }; }, // the near rim: the stone is a metre and a half long
+    grips(k) { const u = (k.t - k.tc) / .3; k.R.copy(k.at); k.R.y += .15 * Math.min(1, u * u); }, // drawn back, and down on the count
+    enabled: () => H.active && !film && !H.contact, onUse: () => begin() };
   G.interactables.push(holeIt, outIt, knockIt); const lid = { type: 'cyl', x: top.x, z: top.z, r: HOLE.r * .96, y0: top.y - 6, y1: top.y + 1.2, off: true, seeThrough: true }; G.colliders.push(lid);
 
   /* ---------------------------------------------------------------- call and answer */
@@ -99,9 +102,10 @@ export async function createHollow(G) {
   let mouse = false; G.renderer.domElement.addEventListener('mousedown', e => { if (e.button === 0) mouse = true; }); addEventListener('mouseup', () => { mouse = false; });
   const mood = { att: 0, joy: 0, breath: 0, want: 0, wantJoy: 0, rest: 1 }, focus = U.uFocus.value; let greet = 0, greetT = -99, lit = 0, flash = 0;
   const KNOCK = { 0: .16, 1: .78 }, GAP = .42;
+  const tap = new V3(); // where the knuckles are: a hand's breadth over the rim, on it while a knock is held
   function begin() {
     if (!H.active || H.contact) return; const again = !!flags().answered || told.answered; knockFx(0, true); if (again) { greetNow(true); return; }
-    H.contact = { state: 'hello', t: 0, round: 0, miss: 0, slow: 1, call: null, i: -1, got: [], down: -1, arm: false, walk: 0, hint: 0 }; P.stop?.(); mood.want = 1; { const x = STONE.x + SIDE.x * 1.12 - INTO.x * .5, z = STONE.z + SIDE.z * 1.12 - INTO.z * .5; P.teleport(x, height(x, z), z, Math.atan2(STONE.x - x, STONE.z - z)); } /* the cut to the wide shot hides the half step */ C.enabled = false;
+    H.contact = { state: 'hello', t: 0, round: 0, miss: 0, slow: 1, call: null, i: -1, got: [], down: -1, arm: false, walk: 0, hint: 0 }; P.stop?.(); mood.want = 1; { const x = STONE.x + SIDE.x * .94 - INTO.x * .42, z = STONE.z + SIDE.z * .94 - INTO.z * .42; P.teleport(x, height(x, z), z, Math.atan2(STONE.x - x, STONE.z - z)); const q = knockIt.touch(); tap.set(q.x, q.y + .2, q.z); tap.rim = q.y; P.play?.('crouch_idle', { loop: true, layer: 'full', fadeIn: .5, lock: true }); } /* down by the stone for the whole conversation. The cut to the wide shot hides the half step */ C.enabled = false;
     const s = (i, d) => [STONE.x + INTO.x * i + SIDE.x * d, 0, STONE.z + INTO.z * i + SIDE.z * d], a = s(-3.7, -1.1), b = s(4, -.7), y = STONE.y; a[1] = y + 2.0; b[1] = y + 2.5; const a2 = s(-3.2, -1.0), b2 = s(5, -.5); a2[1] = y + 1.95; b2[1] = y + 2.9;
     cine([{ t: 0, pos: a, look: b, fov: 60 }, { t: 60, pos: a2, look: b2, fov: 58 }], { loop: false, hand: .6, blendOut: 1.6 }); H.contact.cam = true; if (!told.hello) { told.hello = 1; say('All right. Your turn.', 1.1); }
   }
@@ -114,13 +118,14 @@ export async function createHollow(G) {
   function runContact(dt) {
     const c = H.contact; if (!c) return; c.t += dt; P.faceYaw = c.state === 'finale' ? Math.atan2(HEART.x - P.pos.x, HEART.z - P.pos.z) : Math.atan2(knockIt.pos.x - P.pos.x, knockIt.pos.z - P.pos.z); const inp = C?.input ?? {}, press = !!(inp.interact || mouse); if (!press) c.arm = true; const down = press && c.arm;
     if (c.state !== 'finale' && Math.hypot(inp.move?.x ?? 0, inp.move?.y ?? 0) > .5) { if ((c.walk += dt) > .35) { endContact(); return; } } else c.walk = 0;
+    if (c.state === 'turn' && !c.hand) { c.hand = true; P.reach?.(tap, 'R', { lean: 1, palm: .1 }); } else if (c.state !== 'turn' && c.hand) { c.hand = false; P.reach?.(null); } tap.y = damp(tap.y, tap.rim + (c.down >= 0 ? 0 : .2), c.down >= 0 ? 34 : 14, dt);
     const hint = c.miss >= 2; C.prompt = null; for (let i = 0; i < 5; i++) { const b = bud[i], on = c.call && i < c.call.length; b.x = damp(b.x, 0, 7, dt); b.y = damp(b.y, !on ? .10 : c.got[i] != null && c.state === 'turn' ? lerp(.15, .34, ss(.15, .6, c.got[i])) : hint || c.state === 'call' && i <= c.i ? (c.call[i] ? .36 : .15) : .20, 9, dt); b.z = damp(b.z, on && hint && c.state === 'turn' && i === c.got.length ? 1 : on && hint && c.state === 'turn' && i > c.got.length ? .25 : 0, 8, dt); b.w = damp(b.w, c.state === 'good' || c.state === 'turn' && i < c.got.length && !(c.down >= 0 && i === c.got.length) ? 1 : 0, 6, dt); }
     if (c.state === 'hello') { if (c.t > 1.5) { c.call = pick(0); c.i = -1; c.next = .5; go(c, 'call'); } }
     else if (c.state === 'call') { // it knocks
       if (c.t >= c.next) { c.i++; if (c.i >= c.call.length) { c.got = []; c.down = -1; c.arm = !press; c.idle = 0; go(c, 'turn'); if (!told.how) { told.how = 1; say('Tap for short. Hold for long.', .1); } } else { const l = c.call[c.i]; knockFx(l); c.ring = KNOCK[l] * c.slow; c.next = c.t + (KNOCK[l] + GAP) * c.slow; } }
       if (c.i >= 0 && c.i < c.call.length && (c.ring -= dt) > -.02) { bud[c.i].x = 1; flash = Math.max(flash, .55); }
     } else if (c.state === 'turn') { // you knock
-      if (down && c.down < 0) { c.down = 0; knockFx(0, true); P.reach?.(knockIt.pos); P.play?.('interact', { layer: 'upper', full: false, lock: false, start: .55, speed: 1.3, duration: .8 }); }
+      if (down && c.down < 0) { c.down = 0; knockFx(0, true); }
       if (c.down >= 0) { c.down += dt; const b = bud[Math.min(c.got.length, 4)]; b.x = 1; b.y = lerp(.15, .36, ss(.12, .6, c.down)); if (!down || c.down > 1.6) { c.got.push(c.down); if (c.down > 1.6) c.arm = false; if (c.down > .4) play('neigh_2', { pos: knockIt.pos, vol: .25 }); c.down = -1; c.idle = 0; } } else c.idle += dt;
       if (c.got.length && c.down < 0) { const full = c.got.length >= c.call.length; if (full && c.idle > .55 || c.idle > 2.6) { if (listenCall(c)) { go(c, 'good'); play('neigh_2', { pos: HEART }); pulse(HEART, 1.6, 12, 2.4); flash = 1.2; greet = 1; } else { c.miss++; c.slow = Math.min(1.7, 1 + .22 * c.miss); go(c, 'again'); } } } else if (c.idle > 11) { c.idle = 0; go(c, 'again'); }
     } else if (c.state === 'again') { if (c.t > 1.1) { if (c.miss === 1 && !told.miss) { told.miss = 1; say('No. It is being patient with me.'); } if (c.miss === 2 && !told.miss2) { told.miss2 = 1; say('It is showing me. The tall ones are long.'); } c.i = -1; c.next = .45; go(c, 'call'); } }
@@ -128,7 +133,7 @@ export async function createHollow(G) {
     else if (c.state === 'finale') runFinale(c, dt);
   }
   function finale(c) {
-    go(c, 'finale'); c.step = 0; told.answered = 1; play('neigh_happy', { pos: HEART }); G.audio?.music?.('wonder'); pulse(HEART, 2.4, 6, 3.2); const s = (i, d, y) => [STONE.x + INTO.x * i + SIDE.x * d, STONE.y + y, STONE.z + INTO.z * i + SIDE.z * d];
+    go(c, 'finale'); c.step = 0; c.hand = false; P.reach?.(null); P.stop?.(.9); told.answered = 1; play('neigh_happy', { pos: HEART }); G.audio?.music?.('wonder'); pulse(HEART, 2.4, 6, 3.2); const s = (i, d, y) => [STONE.x + INTO.x * i + SIDE.x * d, STONE.y + y, STONE.z + INTO.z * i + SIDE.z * d];
     cine([{ t: 0, pos: [G.camera.position.x, G.camera.position.y, G.camera.position.z], look: s(5, -.4, 2.9), fov: 58 }, { t: 2.2, pos: s(-3.5, -1.2, 1.5), look: s(12, 0, 5.2), fov: 62 }, { t: 5.6, pos: s(-3.0, .9, 1.15), look: s(10, 0, 7.4), fov: 70 }, { t: 5.61, cut: true, pos: [757.2, -300.4, 470.3], look: [744, -302.2, 465.5], fov: 66 }, { t: 8.6, pos: [755, -300.1, 469.9], look: [738, -302.2, 466], fov: 64 }, { t: 8.61, cut: true, pos: [694.4, -297.5, 474.6], look: [702.5, -298.6, 480.5], fov: 62 }, { t: 11, pos: [693.9, -297.2, 473.9], look: [702, -298.4, 480], fov: 60 }, { t: 11.01, cut: true, pos: s(-7.5, -3.4, 2.6), look: s(6, .5, 4.4), fov: 66 }, { t: 17, pos: s(-6.6, -2.6, 3.4), look: s(7, .2, 5.0), fov: 62 }], { hand: .5, blendOut: 2.2 });
   }
   function runFinale(c, dt) {
@@ -137,7 +142,7 @@ export async function createHollow(G) {
     if (c.step === 0 && t > 2.4) { c.step = 1; pulse(HEART, 2, 5, 3); play('neigh_0', { pos: HEART }); } if (c.step === 1 && t > 3.6) { c.step = 2; pulse(HEART, 1.8, 7, 2.2); play('neigh_2', { pos: HEART }); } if (c.step === 2 && t > 6) { c.step = 3; for (let i = 0; i < 6; i++) step(734 + i * 2.6, 466.5 + Math.sin(i) * 1.5, .9, i * .16); play('glass', { rate: 1.3, vol: .8 }); } if (c.step === 3 && t > 11.2) { c.step = 4; pulse(HEART, 2, 6, 3.4); play('neigh_happy', { pos: HEART, vol: .7 }); G.player?.play?.('wave', { layer: 'upper' }); }
     if (c.step === 4 && t > 12.2) { c.step = 5; spot('neighbour', HEART); } if (t > 17) { C.yaw = Math.atan2(HEART.x - P.pos.x, HEART.z - P.pos.z); C.pitch = -.1; endContact(); }
   }
-  function endContact(quick) { const c = H.contact; if (!c) return; H.contact = null; P.faceYaw = null; P.reach?.(null); if (!film) C.enabled = true; cine(null, {}); mood.want = 0; U.uWave.value.set(2, 0, .05, 0); if (bud) for (const b of bud) b.set(0, .2, 0, 0); if (c.state === 'finale') { mood.wantJoy = .25; spot('neighbour', HEART); emit('hollow', { phase: 'answered' }); } }
+  function endContact(quick) { const c = H.contact; if (!c) return; H.contact = null; P.faceYaw = null; P.reach?.(null); if (c.state !== 'finale') P.stop?.(.5); if (!film) C.enabled = true; cine(null, {}); mood.want = 0; U.uWave.value.set(2, 0, .05, 0); if (bud) for (const b of bud) b.set(0, .2, 0, 0); if (c.state === 'finale') { mood.wantJoy = .25; spot('neighbour', HEART); emit('hollow', { phase: 'answered' }); } }
   function greetNow(loud) { greet = 1; greetT = U.uTime.value; pulse(HEART, loud ? 1.5 : 1, 8, 2); flash = .9; play(loud ? 'neigh_happy' : 'neigh_1', { pos: HEART, vol: .8 }); mood.joy = Math.max(mood.joy, .6); }
 
   /* ---------------------------------------------------------------- field notes */

@@ -157,10 +157,27 @@ function tickMinors(G) { // cheap round robin, a sixth of the list per frame
 const k = tickN++ % 6; for (let i = k; i < minors.length; i += 6) { const { m, dist, hard } = minors[i]; if (m.parent) m.visible = cp.setFromMatrixPosition(m.isSkinnedMesh ? m.parent.matrixWorld : m.matrixWorld).distanceTo(G.camera.position) * (hard ? 1 : kitLod.bias) < dist; }
 }
 
+// Flags and lettering the models never had: quads (curved where r is given) in the shared decal atlas, merged into each part's decal draw.
+// [node, cell, centre x y z, yaw the marking faces, width, height, radius of the body it wraps]. t is the cell in atlas pixels.
+const CELL = { flag: [8, 1576, 882, 2036], states: [900, 1576, 2000, 1700], nasa: [900, 1716, 1500, 1896], red: [1512, 1718, 2038, 1738] };
+const MARKS = {
+  'models/rover.glb': [['', 'flag', -.13, 1.077, .8485, 0, .20, .105, 0, -.19]],
+  'models/wayfarer.glb': [['', 'flag', 0, 7.94, 0, 75, 1.18, .62, 2.70], ['', 'flag', 0, 7.94, 0, -75, 1.18, .62, 2.70], ['', 'flag', 0, 7.94, 0, 180, 1.18, .62, 2.70], ...[120, -120].map(a => ['', 'states', 0, 7.94, 0, a, 2.3, .26, 2.70]), ['', 'nasa', 0, 7.94, 0, -32, 1.1, .33, 2.70]],
+  'models/props_kit.glb': [['crate', 'flag', .29, .225, .2795, 0, .145, .0763], ['crate', 'flag', -.29, .25, -.2795, 180, .145, .0763], ['cargo_pod', 'flag', 0, .97, 0, 180, .62, .326, 1.03]],
+};
+function addMarks(scene, path) {
+  const mat = new THREE.MeshStandardMaterial({ name: 'decal' });
+  for (const [node, cell, x, y, z, yaw, w, h, r = 0, tilt = 0] of MARKS[path] ?? []) {
+    const at = node ? scene.getObjectByName(node) : scene; if (!at) continue; const n = r ? 10 : 1, P = [], N = [], U = [], I = [], a = yaw * Math.PI / 180, [x0, y0, x1, y1] = CELL[cell], v = new THREE.Vector3(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, a, 0, 'YXZ'));
+    for (let i = 0; i <= n; i++) for (const t of [0, 1]) { const s = i / n, b = r ? (s - .5) * w / r : 0; v.set(r ? r * Math.sin(b) : (s - .5) * w, (.5 - t) * h, r ? r * Math.cos(b) : 0).applyQuaternion(q); P.push(v.x + x, v.y + y, v.z + z); v.set(Math.sin(b), 0, Math.cos(b)).applyQuaternion(q); N.push(v.x, v.y, v.z); U.push((x0 + (x1 - x0) * s) / 2048, (y0 + (y1 - y0) * t) / 2048); if (i < n && !t) { const o = i * 2; I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
+    const g = new THREE.BufferGeometry(); for (const [k, d, c] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(d, c)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.name = 'mark_mesh'; at.add(m);
+  }
+}
+
 /** Load a kit GLB. Returns {scene, nodes, setDust(0..1), materials}. `rig: true` folds every moving node into one skinned mesh per material. */
 export async function loadKit(G, path, { ownDust = 1, dynamic = false, zoom = 1, rig = false, lodAt = [14, 45], minor = 60 } = {}) {
   const [sh, gltf] = await Promise.all([ready(G), G.assets.gltf(path)]);
-  const scene = gltf.scene; scene.updateMatrixWorld(true);
+  const scene = gltf.scene; addMarks(scene, path); scene.updateMatrixWorld(true);
   let ao = null; scene.traverse(o => { if (o.isMesh && o.material.aoMap && !ao) ao = o.material.aoMap; });
   if (ao) { ao.anisotropy = 4; ao.channel = 1; }
   const kit = kitMaterial(sh, ao, { ownDust, zoom }), kit2 = kitMaterial(sh, ao, { ownDust, zoom, side: THREE.DoubleSide }), cache = {}, groups = new Map(), rootInv = scene.matrixWorld.clone().invert();

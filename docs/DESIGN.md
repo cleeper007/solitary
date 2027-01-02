@@ -1,17 +1,19 @@
 # Solitary: story and module contract
 
-Tone: Tess is dry, warm, short sentences, British spelling. Never an em dash. Physics stays honest. Nothing cosmic or mystical: the life here is native, small, strange and real.
+Tone: Rodney is dry, warm, short sentences, British spelling. Never an em dash. Physics stays honest. Nothing cosmic or mystical: the life here is native, small, strange and real.
+Motion always has a cause: no random timers or noise driving a body, a creature or a machine.
+Livery: NASA and United States, navy #1b2c5c, red #99202c, white #e6e3da. Plain lettering and our own patch, never the official NASA insignia or logotype.
 The rule for play: **every chore has an exploration shortcut**. Curiosity is the fastest way to survive.
 
 ## What happened (canon)
 - The first crew (Lindqvist, Anand and two others) built Cairn Station and went home years ago.
-- Cairn Two landed on Sol 0 with four people: Commander Mateo Ruiz, pilot Ingrid Halvorsen, Dr Amara Okafor, and Tess, engineer (suit 04).
+- Cairn Two landed on Sol 0 with four people: Commander Mateo Ruiz, pilot Ingrid Halvorsen, Dr Amara Okafor, and Rodney, engineer (suit 04).
 - Sol 140. Ruiz's appendix burst and turned to sepsis. Only the surgery in orbit could save him. Their ascent ship, the *Heron*, had lost a propellant tank to the winter: it could lift three people, not four. Ruiz had to be on it. Okafor had to keep him alive. Halvorsen had to fly it. "That left me. It was not brave. It was subtraction." Ruiz lived. They are on their way home.
-- The next ship, *Wayfarer* (Adeyemi, Ferreira, Haddad, Brandt, Soto), was already on its way. It brings Tess company and, in time, a way home. 86 sols alone, minus the 72 already done.
+- The next ship, *Wayfarer* (Adeyemi, Ferreira, Haddad, Brandt, Soto), was already on its way. It brings Rodney company and, in time, a way home. 86 sols alone, minus the 72 already done.
 - Flight rule: on Sol 224 Wayfarer either brakes and stays or swings past. If nobody at Cairn answers, it goes home. Next chance: 26 months.
-- Sol 212, afternoon. Something the size of a van comes apart eleven kilometres up. The mast falls (no radio), the panels scatter, the hab is holed, Tess is knocked flat with a torn glove. One large piece, the Splinter, comes down east of the station.
+- Sol 212, afternoon. Something the size of a van comes apart eleven kilometres up. The mast falls (no radio), the panels scatter, the hab is holed, Rodney is knocked flat with a torn glove. One large piece, the Splinter, comes down east of the station.
 - The Splinter cracked the ground. Something in the crack is alive. It came up from below, it did not fall from the sky.
-- That night: three knocks through the floor. Tess calls whatever it is her downstairs neighbour.
+- That night: three knocks through the floor. Rodney calls whatever it is the downstairs neighbour.
 - Firing the first crew's ground sounder at Little Bowl gets an answer: three knocks, and the bowl floor slumps and opens. The Hollow: a cave, warm, wet with brine, full of light. The Neighbour lives there. It answers rhythms.
 
 ## Places (x east, z south, metres)
@@ -25,6 +27,8 @@ The Hollow is a separate space directly below the bowl, around (730, -300, 480):
 | js/hollow.js | hollow | the hole, the cave, drifters, slow glass, the Neighbour |
 | js/life.js | life | surface species: threads, lanterns, skimmers |
 | js/explore.js, controller.js, ui*.js, css | explore | listener pulse, jet pack, signals on compass and map, field notes, HUD |
+| js/tasks.js | tasks | one gesture recipe per kind of job: clip pieces, tool, contact beats. controller.js turns and steps Rodney into place, then plays it |
+| js/flags.js | flags | the US flags round the station: one cloth, a ring of instanced ones, all moved by `G.env.wind` |
 | js/sites.js, js/companion.js | sites | Heron stage, Splinter crater, Grandad the old rover |
 | js/audio.js | audio | every new sound |
 | js/missions.js, story.js, lore.js, inventory.js, survival.js, main.js | lead | flow, words, balance |

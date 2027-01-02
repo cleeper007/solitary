@@ -1,4 +1,4 @@
-// The opening: who Tess is, why she is alone, who is coming, what just fell on her and what is at stake. About 75 seconds, five beats.
+// The opening: who Rodney is, why Rodney is alone, who is coming, what just fell and what is at stake. About 75 seconds, five beats.
 // A beat is a list of shots. Each shot sets up everything it needs in start(), so any beat can be jumped to and the whole thing can be dropped at any moment:
 // finish() is the only way out and always leaves the same playable state. Time runs on the game clock, so a hidden tab simply waits.
 import * as THREE from 'three';
@@ -9,21 +9,21 @@ const TEXT = {
   ill: 'There were four of us. Then Ruiz fell ill, and the only surgery was in orbit.',
   three: 'The Heron was built to lift four. By that winter it could lift three.',
   stay: 'So I stayed. It was not brave. It was subtraction.',
-  heron: ['Heron', 'Someone is already on the way to you, Tess. Eighty six sols.'],
-  light: ['Tess', 'I will leave a light on.'],
+  heron: ['Heron', 'Someone is already on the way to you, Rodney. Eighty six sols.'],
+  light: ['Rodney', 'I will leave a light on.'],
   panels: 'I kept the panels clean.',
   lit: 'I kept the light on.',
   cairn: 'House rule: a stone on the cairn before you leave. I put one there for staying.',
   mast: 'That mast is the only ear I have.',
-  kettle: ['Wayfarer', 'Cairn, Wayfarer. Five of us, fourteen sols out. Put the kettle on, Tess.'],
-  cups: ['Tess', 'It has been on since Sol 140. How do you all take it?'],
+  kettle: ['Wayfarer', 'Cairn, Wayfarer. Five of us, fourteen sols out. Put the kettle on, Rodney.'],
+  cups: ['Rodney', 'It has been on since Sol 140. How do you all take it?'],
   lag: 'Half a minute later: thirteen seconds there, thirteen back', // they are 3.8 million kilometres out
   snores: ['Wayfarer', 'Hot. I should warn you, Haddad snores and Brandt sings, and we are all so looking forw'],
   ow: 'Ow. Right. Start with the noise.',
   glove: 'Glove seal. That hiss is my air, leaving.',
   down: 'And the mast is down. No mast, no radio.',
   stakes: 'If they have not heard from me by Sol 224, they fly past. Twelve sols, then.',
-  gist: ['Sol 212', 'Seventy two sols ago the last ship home could lift three, so Tess stayed behind to mind Cairn Station alone.',
+  gist: ['Sol 212', 'Seventy two sols ago the last ship home could lift three, so Rodney stayed behind to mind Cairn Station alone.',
     'Five more are on their way, but something has just come apart in the sky: the mast is down and the radio is dead. If they hear nothing by Sol 224, they fly past.'],
   next: ['Space: next', 'Tap: next'], all: ['Hold to skip', 'Hold to skip'], go: ['Space to begin', 'Tap to begin'],
 };
@@ -73,7 +73,7 @@ export function createIntro(G, U, { sync = () => {} } = {}) {
   const root = h('div.intro', h('div.bar.t'), h('div.bar.b'), el.sol, el.sub, el.hint, el.gist); const fill = h('u');
   let solT = 0, subT = 0;
   const title = (a, b, d = 3.4) => { el.sol.replaceChildren(a, b ? h('small', b) : ''); el.sol.classList.remove('gone'); solT = d; };
-  const say = (k, d = 9) => { if (!U.settings.subtitles && k !== 'stakes') return; const t = TEXT[k], who = Array.isArray(t) ? t[0] : null; el.sub.replaceChildren(who ? h('b', who) : '', who ? t[1] : t); el.sub.classList.toggle('us', who === 'Tess'); el.sub.classList.remove('gone'); subT = d; };
+  const say = (k, d = 9) => { if (!U.settings.subtitles && k !== 'stakes') return; const t = TEXT[k], who = Array.isArray(t) ? t[0] : null; el.sub.replaceChildren(who ? h('b', who) : '', who ? t[1] : t); el.sub.classList.toggle('us', who === 'Rodney'); el.sub.classList.remove('gone'); subT = d; };
   const hush = () => { subT = solT = 0; el.sub.classList.add('gone'); el.sol.classList.add('gone'); };
   const voice = (sec, vol = 1) => { if (has('play', 'voice')) sfx('voice', { len: sec, vol }); else sfx('transmission', { vol }); };
 
@@ -88,14 +88,17 @@ export function createIntro(G, U, { sync = () => {} } = {}) {
   function skin() { // panel lines, teal bands, a name and some winter
     const c = document.createElement('canvas'); c.width = 2048; c.height = 512; const x = c.getContext('2d'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
     x.fillStyle = '#cdc4b2'; x.fillRect(0, 0, 2048, 512); for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { const v = 196 + r() * 16; x.fillStyle = `rgb(${v + 6},${v - 2},${v - 20})`; x.fillRect(i * 128 + 2, j * 128 + 2, 124, 124); }
-    x.fillStyle = '#0f5e63'; x.fillRect(0, 372, 2048, 46); x.fillRect(0, 430, 2048, 8); x.fillStyle = '#2b2d30'; x.fillRect(0, 478, 2048, 34);
+    x.fillStyle = '#1b2c5c'; x.fillRect(0, 372, 2048, 46); x.fillRect(0, 430, 2048, 8); x.fillStyle = '#2b2d30'; x.fillRect(0, 478, 2048, 34);
     x.fillStyle = 'rgba(40,30,22,.5)'; for (let i = 0; i < 16; i++) for (let k = 0; k < 9; k++) { x.fillRect(i * 128 + 8, k * 56 + 10, 3, 3); x.fillRect(i * 128 + 118, k * 56 + 10, 3, 3); } x.fillStyle = 'rgba(30,22,16,.62)'; for (let i = 0; i < 16; i++) x.fillRect(i * 128, 0, 2, 512); for (let j = 1; j < 4; j++) x.fillRect(0, j * 128, 2048, 2);
     x.fillStyle = '#26282b'; x.font = '700 104px B612, sans-serif'; x.textAlign = 'center'; for (const k of [512, 1536]) { x.fillText('HERON', k, 330); } x.font = '700 30px B612, sans-serif'; for (const k of [90, 1110]) x.fillText('CAIRN TWO', k + 40, 468);
+    { const X = 1746, Y = 246, H = 100, W = 150, cw = W * .4; x.font = '700 58px B612, sans-serif'; x.fillText('NASA', X + W / 2, 228); // the flag: the cabin is wider per pixel than it is tall, so 1.5 here reads as 1.9
+      for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#e6e3da' : '#99202c'; x.fillRect(X, Y + i * H / 13, W, H / 13 + .5); } x.fillStyle = '#1b2c5c'; x.fillRect(X, Y, cw, H * 7 / 13);
+      x.fillStyle = '#e6e3da'; for (let j = 0; j < 9; j++) for (let i = j % 2; i < 11; i += 2) { x.beginPath(); x.arc(X + cw * (i + 1) / 12, Y + H * 7 / 13 * (j + 1) / 10, 1.7, 0, 7); x.fill(); } }
     for (let i = 0; i < 90; i++) { const X = r() * 2048, Y = r() * 380, L = 40 + r() * 190, g = x.createLinearGradient(0, Y, 0, Y + L); g.addColorStop(0, `rgba(122,76,46,${.08 + r() * .2})`); g.addColorStop(1, 'rgba(122,76,46,0)'); x.fillStyle = g; x.fillRect(X, Y, 3 + r() * 16, L); }
     const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; return t;
   }
   function buildShip() { // the top half of the Heron: cabin, a ring of tanks with one missing, one engine. Origin at the deck it stands on
-    const g = new THREE.Group(), bone = std(0xc9c0ae, .62), dark = std(0x2b2d30, .6, .2), teal = std(0x0f5e63, .55), alu = std(0x9a9890, .4, .85), foil = std(0xa88a58, .34, .9), glass = std(0x0b0d10, .12, .4, { emissive: 0xffcf94, emissiveIntensity: 1.1 });
+    const g = new THREE.Group(), bone = std(0xc9c0ae, .62), dark = std(0x2b2d30, .6, .2), teal = std(0x1b2c5c, .55), alu = std(0x9a9890, .4, .85), foil = std(0xa88a58, .34, .9), glass = std(0x0b0d10, .12, .4, { emissive: 0xffcf94, emissiveIntensity: 1.1 });
     const wrap = std(0xffffff, .62, .04, { map: skin() });
     mesh(cyl(1.62, 1.78, 2.1, 40).translate(0, 0, 0), wrap, 0, 2.55, 0, g); // cabin
     const nose = [[1.62, 0], [1.56, .2], [1.36, .46], [1.02, .7], [.62, .84], [.58, .86]].map(p => new THREE.Vector2(...p)); mesh(new THREE.LatheGeometry(nose, 40), bone, 0, 3.6, 0, g);
