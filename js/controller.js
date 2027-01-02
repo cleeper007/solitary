@@ -149,7 +149,7 @@ export async function createController(G) {
       const a = (braking ? lerp(5.5, 4.2, sstep(1.5, 4.5, sp)) : lerp(6.5, 5.2, sstep(1, 4, sp))) * ice * (vel.x * wish.x + vel.z * wish.z < 0 && !braking ? 1.35 : 1), st = Math.min(dl, a * dt); if (dl > 1e-5) { vel.x += dxv / dl * st; vel.z += dzv / dl * st; }
       if (!g.floor && slopeDeg > 36) { const k = sstep(36, 47, slopeDeg), f = GRAVITY * 1.7 * k; vel.x += n.x * n.y * f * dt * 2; vel.z += n.z * n.y * f * dt * 2; const up = -(vel.x * n.x + vel.z * n.z); if (up > 0) { const h = Math.hypot(n.x, n.z) || 1; vel.x += n.x / h * up * k / h * .9; vel.z += n.z / h * up * k / h * .9; } P.sliding = k > .4; if (P.sliding && (slideT += dt) > .12) { slideT = 0; G.fx?.burst?.('dust', P.pos.clone(), { strength: k, scale: .5 }); } }
       coyote = .14; vel.y = 0;
-      if (jumpBuf > 0 && free && !P.crouch && jumpWind < 0) { jumpWind = .1; jumpBuf = 0; P.onJump(sp > 1.2); G.events.emit('jump', {}); }
+      if (jumpBuf > 0 && free && !P.crouch && jumpWind < 0) { jumpWind = .15; jumpBuf = 0; P.onJump(sp > 1.2); G.events.emit('jump', {}); }
       jet.on = false; jet.used = false; jet.spent = false; jet.held = false; jet.k = 0; if ((jet.wait -= dt) <= 0) jet.fuel = Math.min(1, jet.fuel + dt / jet.refill);
     } else {
       const up = jets(dt, free); jet.wait = .3;
@@ -276,7 +276,7 @@ export async function createController(G) {
         else if (k.phase === 'do') {
           k.t += dt; auto = null; const pl = k.plan, tc = Math.max(k.tc, 1e-3); prog = k.hold > .15 ? Math.min(.999, k.p0 + (1 - k.p0) * k.t / Math.max(tc * .98, .05)) : 0;
           if (k.rec) {
-            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (pl.walk && k.t > pl.walk[0] && k.t < pl.walk[1]) auto = { x: Math.sin(P.yaw), z: Math.cos(P.yaw), v: pl.walk[2] };
+            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (pl.walk) for (const w of pl.walk) if (k.t > w[0] && k.t < w[1]) { const s = Math.sign(w[2]); auto = { x: Math.sin(P.yaw) * s, z: Math.cos(P.yaw) * s, v: w[2] * s }; } // give way as it comes over, then push it home
             if (pl.rub && k.to) { const [a, b, n] = pl.rub, u = clamp((k.t - a) / (b - a), 0, 1); rub[0] = rub[1] = 0; if (u > 0) { k.rec.stroke(u, n, rub); const e = Math.min(1, (k.t - a) / .15); rub[0] *= e; rub[1] *= e; const q = Math.floor(u * n) + 1; if (q > k.rubs && q <= n) { k.rubs = q; T.touch(k, 'rub'); } } k.to.set(k.at.x - Math.cos(P.yaw) * rub[0], k.at.y + rub[1], k.at.z + Math.sin(P.yaw) * rub[0]); }
             if (!k.shown && k.it.preview && k.t >= tc * (k.it.previewAt ?? .5)) { k.shown = true; try { k.it.preview(true); } catch (e) { console.warn(e); } } T.follow();
           }

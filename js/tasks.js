@@ -20,12 +20,12 @@ export const RECIPES = {
   gather:  { stand: .40, ground: 1, build: H => { const n = Math.max(1, Math.round((H - 1.0) / 1.05)), k = (H - 1.0) / (n * 1.05) || 1, seg = [['pickup_ground', .1, 1.32, 1.0]], ev = [[1.0, 'grab']]; let t = 1.0; for (let i = 0; i < n; i++) { seg.push(['pickup_ground', 1.32, 1.78, .5 * k], ['pickup_ground', .92, 1.32, .55 * k, .2]); t += 1.05 * k; ev.push([t, 'grab']); } seg.push(['pickup_ground', 1.32, 3.05, 1.45]); return { seg, tc: t, ev }; } },
   load:    { stand: .62, reach: 1, build: H => { const k = H / 2.4; return { seg: [['pickup_ground', .1, 1.32, 1.0 * k], ['pickup_ground', 1.32, 2.2, .75 * k], ['shove', 0, .6, .65 * k, .5 * k], ['shove', .6, .7, .15], ['idle', 0, 1, .7, .6]], on: [H - .22, H + .12], tc: H, ev: [[1.0 * k, 'grab'], [H, 'place']] }; } },
   heave:   { stand: .42, ground: 1, build: H => { const k = H / 2.4; return { seg: [['pickup_ground', .1, 1.32, 1.0 * k], ['pickup_ground', 1.32, 2.2, 1.0 * k], ['shove', 0, .3, .4 * k, .32 * k], ['shove', .3, .5, .25], ['idle', 0, 1, .8, .7]], tc: H, ev: [[1.0 * k, 'grab'], [H, 'throw']], turn: [1.05 * k, H] }; } },
-  raise:   { stand: .36, build: H => { const k = H / 2.6; return { seg: [['pickup_ground', .1, 1.32, .95 * k], ['pickup_ground', 1.32, 1.9, .55 * k], ['push', 0, 1.1, 1.1 * k, .45 * k], ['push', 1.1, 1.3, .15], ['idle', 0, 1, .8, .6]], tc: H, ev: [[.95 * k, 'lift']], walk: [1.45 * k, H, .55] }; } },
+  raise:   { stand: .36, build: H => { const k = H / 2.6; return { seg: [['pickup_ground', .1, 1.32, .95 * k], ['pickup_ground', 1.32, 1.9, .55 * k], ['push', 0, 1.1, 1.1 * k, .45 * k], ['push', 1.1, 1.3, .15], ['idle', 0, 1, .8, .6]], tc: H, ev: [[.95 * k, 'lift']], walk: [[.98 * k, 1.55 * k, -.95], [1.75 * k, H, .7]] }; } },
   kneel:   { stand: .50, ground: 1, fade: [.6, .6], build: H => beats('kneel_work', .4, .8, H, .65) },
   tend:    { stand: .50, fade: [.45, .5], build: H => beats('tend', 3.05, 5.2, H, .8) },                                          // a tray at waist height: dig, dig, set the plant
   scoop:   { stand: .50, go: 0, tool: 'scoop', fade: [.6, .6], build: H => { const n = Math.max(1, Math.round((H - .2) / 1.5)), T = (H - .2) / n, seg = [['dig', 0, .1, .2]], ev = []; for (let i = 0; i < n; i++) { seg.push(['dig', .1, 1.75, T, i ? .25 : 0]); ev.push([.2 + i * T + .35 / 1.65 * T, 'dig'], [.2 + i * T + 1.05 / 1.65 * T, 'dig']); } seg.push(['dig', 1.75, 2.2, .6]); return { seg, tc: H, ev }; } },
   drill:   { stand: .60, go: 0, tool: 'drill', fade: [.5, .55], build: H => ({ ...beats('kneel_drill', 2.05, .8, H, .6), ev: [[.45, 'bite'], [H, 'clear']] }) },
-  stake:   { stand: .74, ground: 1, tool: 'hammer', fade: [.5, .6], build: H => beats('kneel_hammer', .8, 1.5, H, .75) },             // down on one knee, two honest blows
+  stake:   { stand: .57, ground: 1, tool: 'hammer', fade: [.5, .6], build: H => beats('kneel_hammer', .8, 1.5, H, .75) },             // down on one knee, two honest blows
   weld:    { stand: .58, tool: 'welder', fade: [.45, .45], build: H => { const k = H / 3.6; return { seg: [['weld', 0, 3.6, H], ['weld', 3.6, 4.3, .6]], tc: H, ev: [[.35 * k, 'arc'], [H, 'arc_off']] }; } },
   climb:   { face: 0, go: 0, fade: [.3, .4], build: H => ({ seg: [['rope', .1, 1.5, H], ['rope', 1.5, 1.7, .45]], tc: H, ev: [[H * .3, 'grab']] }) },
   inspect: { stand: .95, fade: [.6, .6], build: H => { const T = Math.max(H, .6); return { seg: [['crouch_idle', 0, T + 1.1, T + 1.1]], tc: T }; } },
@@ -77,11 +77,11 @@ export function createTasks(G, P) {
   /** a touch: called with the recipe and the event name as the clip crosses it */
   T.touch = (task, name) => {
     const r = task.rec.name, p = P.pos, back = d.set(-Math.sin(P.yaw) * .5, 1, -Math.cos(P.yaw) * .5);
-    if (r === 'drill') { if (name === 'bite') { tip(.62); emit('drill', 'drill', { dir: back, rate: .55, scale: .7 }); loop('drill', true, { pos: p, vol: .6 }); } if (name === 'clear') T.quiet(); }
+    if (r === 'drill') { if (name === 'bite') { tip(.62); emit('drill', 'drill', { dir: back, rate: .4, scale: .45 }); loop('drill', true, { pos: p, vol: .6 }); } if (name === 'clear') T.quiet(); }
     else if (r === 'weld') { if (name === 'arc') { hand(.24, .02); const e = emit('weld', 'sparks', { dir: back, rate: 1.1, scale: .6, count: 9 }); if (e) e.dir.copy(back); loop('weld', true, { pos: p, vol: .5 }); } if (name === 'arc_off') T.quiet(); }
     else if (r === 'scoop' && name === 'dig') { fx('drill', tip(.52), { scale: .55, dir: back }); sfx('plant', { pos: p, vol: .45 }); }
     else if (r === 'tend' && (name === 'dig' || name === 'pat')) sfx('plant', { pos: p, vol: .35 });
-    else if (r === 'stake' && name === 'hit') { fx('step', tip(.74), { strength: .5 }); G.controller?.jolt?.(.22); }
+    else if (r === 'stake' && name === 'hit') { fx('step', tip(.57), { strength: .5 }); G.controller?.jolt?.(.22); }
     else if (r === 'operate' || r === 'kneel') { if (name === 'click') sfx('click', { pos: p, vol: .55 }); }
     else if (r === 'brush' && name === 'rub') { fx('sift', task.at, { scale: .55, dir: d.set(Math.sin(P.yaw), -.3, Math.cos(P.yaw)) }); if (task.rubs % 2) sfx('clean', { pos: p, vol: .7 }); }
     else if (r === 'patch' && name === 'rub') { if (task.rubs === 1) sfx('patch', { pos: p }); }
