@@ -32,10 +32,10 @@ const MARKS = {
   hard: [
     ['nasa', .6094, 25.0509, -20.3312, -73.0115, -.001, 46.3748], ['tag', -.567, 26.8728, -22.4869, -91.4578, -.2027, 58.1506], ['mission', .1266, 46.7501, -36.975, -41.9243, 1.1459, 24.7455], ['united', -.0184, 17.7936, -14.5098, -143.29, .0366, 79.5237], // chest
     ['flag', -9.9372, -.3358, 9.0732, .6437, -19.4722, 17.1475], // hangs upright on the pack, union top left for whoever walks behind
-    ['usa', -18.4427, -.1744, 17.3354, .0501, -10.2917, 7.7617], ['nasa', -8.0778, 7.4918, .8126, 24.6963, 24.7629, -21.4261], // pack
+    ['usa', -18.4427, -.1744, 17.3354, .0501, -10.2917, 7.7617], ['nasa', -7.1892, 6.6677, 0.7782, 24.6963, 24.7629, -21.4261], // pack
     ['helmet', -1.1191, -24.1889, 8.2702, 31.5138, -.2718, -14.2595], ['helmet', -24.1643, .8759, 12.1153, -.2245, 31.689, -4.2346]], // helmet left, right
 };
-const RED = '#99202c', NAVY = '#1b2c5c', WHITE = '#e6e3da', GOLD = '#c79a3e';
+const RED = '#99202c', NAVY = '#1b2c5c', WHITE = '#e6e3da', GOLD = '#c79a3e', INK = '#0e1d47', SIGNAL = '#96101f'; // the last two: pack and hull paint, a shade deeper so that it still reads from the camera behind the player
 
 function drawSheet(c) {
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, T = Math.PI * 2;
@@ -44,12 +44,12 @@ function drawSheet(c) {
   const star = (x, y, r) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i & 1 ? r * .382 : r; c.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); } c.fill(); };
   const fit = (t, x, y, w, h) => { font(200); const m = c.measureText(t), a = m.actualBoundingBoxAscent, l = m.actualBoundingBoxLeft; c.save(); c.translate(x, y); c.scale(w / (m.actualBoundingBoxRight + l), h / a); c.fillText(t, l, a); c.restore(); }; // letters stretched to an exact box
   const block = (t, x, y, w, h) => { // N A S U as plain upright block capitals, stretched to the box: agency lettering without the agency's logotypes
-    const n = t.length, k = h, q = w / (n * .74 + (n - 1) * .1) / h; c.lineWidth = .2; c.strokeStyle = c.fillStyle; [...t].forEach((g, i) => { c.save(); c.translate(x + i * .84 * q * h, y); c.scale(k * q, k); const P = new Path2D({
+    const n = t.length, k = h, q = w / (n * .74 + (n - 1) * .1) / h; c.strokeStyle = c.fillStyle; c.lineJoin = 'miter'; [...t].forEach((g, i) => { c.save(); c.translate(x + i * .84 * q * h, y); c.scale(k * q, k); const P = new Path2D({
       N: 'M0 0H.21L.53 .6V0H.74V1H.53L.21 .4V1H0Z', A: 'M0 1L.26 0H.48L.74 1H.525L.475 .8H.265L.215 1ZM.37 .25L.305 .63H.435Z',
-      S: 'M.62 .3C.6 .17 .5 .1 .37 .1C.21 .1 .115 .18 .115 .29C.115 .43 .25 .46 .37 .49C.51 .525 .63 .57 .63 .71C.63 .83 .53 .9 .37 .9C.21 .9 .11 .82 .1 .68', U: 'M.105 0V.6C.105 .8 .2 .9 .37 .9C.54 .9 .635 .8 .635 .6V0' }[g]); if (/[SU]/.test(g)) c.stroke(P); else c.fill(P, 'evenodd'); c.restore(); }); };
-  const flag = (x, y, w, h) => { // proportions of Executive Order 10834
-    const s = h / 13, cw = h * .76, ch = s * 7; for (let i = 0; i < 13; i++) { c.fillStyle = i & 1 ? WHITE : RED; c.fillRect(x, y + i * s, w, s + .5); }
-    c.fillStyle = NAVY; c.fillRect(x, y, cw, ch); c.fillStyle = WHITE; for (let r = 0; r < 9; r++) for (let k = 0; k < (r & 1 ? 5 : 6); k++) star(x + cw * (1 + (r & 1) + 2 * k) / 12, y + ch * (r + 1) / 10, h * .0308);
+      S: 'M.62 .3C.6 .17 .5 .1 .37 .1C.21 .1 .115 .18 .115 .29C.115 .43 .25 .46 .37 .49C.51 .525 .63 .57 .63 .71C.63 .83 .53 .9 .37 .9C.21 .9 .11 .82 .1 .68', U: 'M.105 0V.6C.105 .8 .2 .9 .37 .9C.54 .9 .635 .8 .635 .6V0' }[g]); const o = /[SU]/.test(g); c.lineWidth = o ? .25 : .05; c.stroke(P); if (!o) c.fill(P, 'evenodd'); c.restore(); }); };
+  const flag = (x, y, w, h, red = RED, blue = NAVY) => { // proportions of Executive Order 10834
+    const s = h / 13, cw = h * .76, ch = s * 7; for (let i = 0; i < 13; i++) { c.fillStyle = i & 1 ? WHITE : red; c.fillRect(x, y + i * s, w, s + .5); }
+    c.fillStyle = blue; c.fillRect(x, y, cw, ch); c.fillStyle = WHITE; for (let r = 0; r < 9; r++) for (let k = 0; k < (r & 1 ? 5 : 6); k++) star(x + cw * (1 + (r & 1) + 2 * k) / 12, y + ch * (r + 1) / 10, h * .0308);
   };
   const thread = (w, h) => { c.globalCompositeOperation = 'source-atop'; c.lineWidth = 1.2; for (let y = 0; y < h; y += 2.5) { c.strokeStyle = rnd() > .5 ? 'rgba(255,250,235,.10)' : 'rgba(8,8,18,.13)'; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + 1.5); c.stroke(); } }; // satin stitch
   const merrow = path => { c.globalCompositeOperation = 'source-over'; c.lineWidth = 15; c.strokeStyle = '#a98238'; path(); c.stroke(); c.lineWidth = 15; c.setLineDash([3, 2.5]); c.strokeStyle = GOLD; path(); c.stroke(); c.setLineDash([]); }; // overlocked rim
@@ -57,10 +57,10 @@ function drawSheet(c) {
   c.clearRect(0, 0, ...SHEET); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
 
   at('flagPatch', (w, h) => { flag(13, 13, w - 26, h - 26); thread(w, h); merrow(() => { c.beginPath(); c.rect(8, 8, w - 16, h - 16); }); });
-  at('flag', (w, h) => { flag(0, 0, w, h); worn(w, h, 280); });
-  at('usa', (w, h) => { c.fillStyle = NAVY; const g = h * .285; [...'USA'].forEach((k, i) => block(k, w * .16, h * .035 + i * h * .3225, w * .68, g)); worn(w, h, 170); });
-  at('nasa', (w, h) => { c.fillStyle = NAVY; block('NASA', 4, 4, w - 8, h - 8); worn(w, h, 170); });
-  at('united', (w, h) => { c.fillStyle = NAVY; fit('UNITED STATES', 4, 6, w - 8, h - 12); worn(w, h, 110); });
+  at('flag', (w, h) => { flag(0, 0, w, h, SIGNAL, INK); worn(w, h, 280); });
+  at('usa', (w, h) => { c.fillStyle = INK; const g = h * .285; [...'USA'].forEach((k, i) => block(k, w * .09, h * .035 + i * h * .3225, w * .82, g)); worn(w, h, 170); });
+  at('nasa', (w, h) => { c.fillStyle = INK; block('NASA', 9, 9, w - 18, h - 18); worn(w, h, 170); });
+  at('united', (w, h) => { c.fillStyle = INK; fit('UNITED STATES', 4, 6, w - 8, h - 12); worn(w, h, 110); });
   at('helmet', (w, h) => { c.fillStyle = NAVY; fit('04', w * .22, 6, w * .56, h * .6); c.fillStyle = RED; fit('RODNEY', 8, h * .76, w - 16, h * .2); worn(w, h, 120); });
   at('tag', (w, h) => { c.fillStyle = NAVY; c.fillRect(0, 0, w, h); c.fillStyle = WHITE; fit('RODNEY', w * .11, h * .27, w * .78, h * .46); thread(w, h); merrow(() => { c.beginPath(); c.rect(7, 7, w - 14, h - 14); }); });
   at('mission', (w, h) => { // Cairn Two: a cairn on a red horizon, Earth as the evening star, one small star for each of the four who landed
@@ -82,28 +82,40 @@ function markSheet(quality, aniso) { // draws at once, then again when the typef
   const F = document.fonts; if (F?.load && !F.check('700 40px B612')) F.load('700 40px B612').then(draw, () => {}); return t;
 }
 
-const marksGLSL = list => { const f = x => x.toFixed(5), row = m => `vec3(${m.map(f)})`; // picks the marking under this texel; explicit gradients keep its edges free of mip seams
+const marksGLSL = list => { const f = x => x.toFixed(5), row = m => `vec3(${m.map(f)})`; // picks the marking under this texel; explicit gradients keep its edges free of mip seams, and run short so that stripes and letters stay crisp when small
   return `#include <map_fragment>
     { vec3 mu=vec3(vMapUv,1.); vec2 gx=dFdx(vMapUv), gy=dFdy(vMapUv), d, q=vec2(-1.), qx, qy;
-    ${list.map(([a, ...m]) => { const r = ART[a], X = m.slice(0, 3), Y = m.slice(3), s = [r[2] / SHEET[0], r[3] / SHEET[1]], sc = `vec2(${s.map(f)})`, J = `mat2(${[X[0], Y[0], X[1], Y[1]].map(f)})`; return `d=vec2(dot(${row(X)},mu),dot(${row(Y)},mu)); if(d.x>0.&&d.x<1.&&d.y>0.&&d.y<1.){ q=vec2(${f(r[0] / SHEET[0])},${f(r[1] / SHEET[1])})+d*${sc}; qx=${J}*gx*${sc}; qy=${J}*gy*${sc}; }`; }).join('\n    ')}
+    ${list.map(([a, ...m]) => { const r = ART[a], X = m.slice(0, 3), Y = m.slice(3), s = [r[2] / SHEET[0], r[3] / SHEET[1]], sc = `vec2(${s.map(f)})`, J = `mat2(${[X[0], Y[0], X[1], Y[1]].map(f)})`; return `d=vec2(dot(${row(X)},mu),dot(${row(Y)},mu)); if(d.x>0.&&d.x<1.&&d.y>0.&&d.y<1.){ q=vec2(${f(r[0] / SHEET[0])},${f(r[1] / SHEET[1])})+d*${sc}; qx=${J}*gx*${sc}*.55; qy=${J}*gy*${sc}*.55; }`; }).join('\n    ')}
     if(q.x>=0.){ vec4 k=textureGrad(tMarks,q,qx,qy); vec3 wear=diffuseColor.rgb/vec3(.72,.66,.58); float dust=clamp((wear.r-wear.b)*1.6-.08,0.,.55); // what the fabric beneath has picked up shows on the marking too
-      diffuseColor.rgb=mix(diffuseColor.rgb, mix(k.rgb/max(k.a,.01)*clamp(wear.r,.3,1.08),diffuseColor.rgb,dust), k.a); } }`; };
+      ink_=k.a; float far=smoothstep(4.,16.,max(length(qx*vec2(2048.,1024.)),length(qy*vec2(2048.,1024.)))/.55); const vec3 W=vec3(.79,.767,.70);
+      vec3 art=k.rgb/max(k.a,.01); float lu=dot(art,vec3(.3,.5,.2)); far*=smoothstep(.02,.16,lu); art=W+(art-W)*(1.+.3*far); lu=dot(art,vec3(.3,.5,.2)); art=max(mix(vec3(lu),art,1.+.9*far),vec3(.004)); // small stripes and stars average to pink and grey: give the colour back what the averaging takes, and leave solid ink alone
+      diffuseColor.rgb=mix(diffuseColor.rgb, mix(art*clamp(wear.r,.3,1.08),diffuseColor.rgb,dust), k.a); } }`; };
 
 // The wrist computer's housing came through mesh reduction as a crumpled star poking through its own screen. Its triangles and
 // vertices are one rigid block of the hard mesh, so a clean case and strap are written over them: same draw call, same skinning.
-function rebuildWristCase(root, hard) {
-  const FIRST = 18530, LAST = 20327, g = hard?.geometry, ix = g?.index; if (!ix || ix.count !== 94104) return; const slots = [...new Set(ix.array.slice(FIRST * 3, LAST * 3 + 3))], { position: P, normal: N, uv: U, skinIndex: J } = g.attributes;
-  const k = J.getX(slots[0]), sk = hard.skeleton; if (!/forearm/.test(sk.bones[k]?.name) || slots.some(v => J.getX(v) !== k)) return; root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(sk.bones[k].matrixWorld).multiply(sk.boneInverses[k]).multiply(hard.bindMatrix).invert(), nm = new THREE.Matrix3().getNormalMatrix(inv);
+const restInverse = (root, mesh, k) => { root.updateMatrixWorld(true); const sk = mesh.skeleton; return new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(sk.bones[k].matrixWorld).multiply(sk.boneInverses[k]).multiply(mesh.bindMatrix).invert(); }; // rest pose metres -> the mesh's own quantised space
+function rebuildWristCase(root, hard, seg) { // seg: sides of the strap
+  const g = hard?.geometry, ix = g?.index; if (!ix || !hard.skeleton) return; const { position: P, normal: N, uv: U, skinIndex: J } = g.attributes, sk = hard.skeleton, k = sk.bones.findIndex(o => /forearm\.?L$/.test(o.name)); if (k < 0) return;
+  const inv = restInverse(root, hard, k), fwd = inv.clone().invert(), nm = new THREE.Matrix3().getNormalMatrix(inv), slots = [], mine = new Set(), tris = [], p0 = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) if (J.getX(i) === k && p0.fromBufferAttribute(P, i).applyMatrix4(fwd).x > .57 && p0.x < .69 && p0.y > 1.3) { slots.push(i); mine.add(i); }
+  for (let t = 0; t < ix.count; t += 3) if (mine.has(ix.getX(t)) && mine.has(ix.getX(t + 1)) && mine.has(ix.getX(t + 2))) tris.push(t);
+  if (slots.length < 140 + seg * 12 || tris.length < 70 + seg * 6) return;
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, -.296, .955), Z = new THREE.Vector3(0, .955, .296), C = new THREE.Vector3(.622, 1.5216, -.0329), a = new THREE.Vector3(), b = new THREE.Vector3(), tri = []; let v = 0;
   const at = (x, y, z) => C.clone().addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z), tile = t => 1 - Math.abs(((t % 2) + 2) % 2 - 1); // the texture tile is a clean, unoccluded stretch of the chest unit's casing, mirrored to cover
   let round = false; const quad = (...q) => { const n = a.subVectors(q[1], q[0]).cross(b.subVectors(q[2], q[0])).normalize().clone(), h = Math.abs(n.x) > .7 ? [Y, Z] : Math.abs(n.dot(Y)) > .7 ? [X, Z] : [X, Y], m = n.clone().applyMatrix3(nm).normalize(), o = v; for (const p of q) { const s = slots[v++]; U.setXY(s, (1876 + 56 * tile(p.dot(h[0]) / .056)) / 2048, (62 + 32 * tile(p.dot(h[1]) / .032)) / 2048); a.copy(p).applyMatrix4(inv); P.setXYZ(s, a.x, a.y, a.z); if (round) m.set(0, p.y - 1.4415, p.z + .069).applyMatrix3(nm).normalize(); N.setXYZ(s, m.x, m.y, m.z); } tri.push(slots[o], slots[o + 1], slots[o + 2], slots[o], slots[o + 2], slots[o + 3]); };
   const loop = (w, h, c, z) => [[w - c, -h], [w, c - h], [w, h - c], [w - c, h], [c - w, h], [-w, h - c], [-w, c - h], [c - w, -h]].map(([x, y]) => at(x, y, z)), wall = (A, B) => A.forEach((p, i) => { const j = (i + 1) % 8; quad(p, B[i], B[j], A[j]); });
   const L = [loop(.0405, .0315, .008, -.026), loop(.0405, .0315, .008, -.0005), loop(.0375, .0285, .007, .0028), loop(.0318, .0228, .0035, .0028), loop(.0306, .0216, .003, -.0012)]; for (let i = 0; i < 4; i++) wall(L[i], L[i + 1]);
   const f = L[4]; quad(f[3], f[2], f[1], f[0]); quad(f[7], f[4], f[3], f[0]); quad(f[7], f[6], f[5], f[4]); // a dark floor under the glass
-  const ring = (i, r, x) => { const t = i / 36 * Math.PI * 2; return new THREE.Vector3(x, 1.4415 + r * Math.cos(t), -.069 + r * Math.sin(t)); };
-  for (let i = 0; i < 36; i++) { const r = .0752, q = .068, l = .608, h = .636, j = i + 1; round = true; quad(ring(i, r, l), ring(j, r, l), ring(j, r, h), ring(i, r, h)); round = false; quad(ring(i, q, l), ring(j, q, l), ring(j, r, l), ring(i, r, l)); quad(ring(i, r, h), ring(j, r, h), ring(j, q, h), ring(i, q, h)); } // strap
-  ix.array.fill(slots[0], FIRST * 3, LAST * 3 + 3); ix.array.set(tri, FIRST * 3); for (const t of [ix, P, N, U]) (t.data ?? t).needsUpdate = true;
+  const ring = (i, r, x) => { const t = i / seg * Math.PI * 2; return new THREE.Vector3(x, 1.4415 + r * Math.cos(t), -.069 + r * Math.sin(t)); };
+  for (let i = 0; i < seg; i++) { const r = .0749 / Math.cos(Math.PI / seg), q = .068, l = .608, h = .636, j = i + 1; round = true; quad(ring(i, r, l), ring(j, r, l), ring(j, r, h), ring(i, r, h)); round = false; quad(ring(i, q, l), ring(j, q, l), ring(j, r, l), ring(i, r, l)); quad(ring(i, r, h), ring(j, r, h), ring(j, q, h), ring(i, q, h)); } // strap
+  tris.forEach((t, n) => { for (let q = 0; q < 3; q++) ix.setX(t + q, tri[n * 3 + q] ?? slots[0]); }); for (const t of [ix, P, N, U]) (t.data ?? t).needsUpdate = true;
+}
+
+// A ledge in the trouser mesh at hip height caught the light as a hard line across both thighs: level the vertex normals over it
+function easeThighs(root, body) {
+  const g = body?.geometry, sk = body?.skeleton; if (!sk) return; const { position: P, normal: N } = g.attributes, fwd = restInverse(root, body, 0).invert(), nf = new THREE.Matrix3().getNormalMatrix(fwd), nb = nf.clone().invert(), p = new THREE.Vector3(), n = new THREE.Vector3(), S = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(fwd); if (p.y < .815 || p.y > .915 || Math.abs(p.x) > .25) continue; n.fromBufferAttribute(N, i).applyMatrix3(nf).normalize(); const w = S(p.y, .815, .84) * (1 - S(p.y, .885, .915)) * S(n.z, -.35, .05); if (w <= 0) continue; n.y += (-.09 - n.y) * w; n.normalize().applyMatrix3(nb).normalize(); N.setXYZ(i, n.x, n.y, n.z); }
+  (N.data ?? N).needsUpdate = true;
 }
 
 export function upgradeSuit(root, { quality = 'high', aniso = 8 } = {}) {
@@ -115,12 +127,12 @@ export function upgradeSuit(root, { quality = 'high', aniso = 8 } = {}) {
     for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) if (m[k]) m[k].anisotropy = aniso;
     mats[n] = m;
   });
-  try { rebuildWristCase(root, meshes.hard); } catch (e) { console.warn('[suit] wrist case:', e.message); }
+  try { rebuildWristCase(root, meshes.hard, 36); rebuildWristCase(root, meshes.hard_lod1, 12); easeThighs(root, meshes.body); easeThighs(root, meshes.body_lod1); } catch (e) { console.warn('[suit] mesh repairs:', e.message); }
   const dustChunk = `
     // extra dust picked up in play: settles on whatever faces up and on the legs' texture-space grime
     { float up = smoothstep(-.1, .9, (vec4(normal,0.)*viewMatrix).y); float k = uDust*(.35+.65*up); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.375,.133,.055), k*.75); roughnessFactor = mix(roughnessFactor,.96,k); metalnessFactor *= 1.-k; }`;
   const body = mats.body, hard = mats.hard;
-  const mark = (s, k) => { if (!tMarks.value) return; s.uniforms.tMarks = tMarks; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMarks;').replace('#include <map_fragment>', marksGLSL(MARKS[k])); };
+  const mark = (s, k) => { if (!tMarks.value) return; s.uniforms.tMarks = tMarks; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMarks; float ink_=0.;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= 1.-.65*ink_; // matte: a sheen over dark ink reads as washed out').replace('#include <map_fragment>', marksGLSL(MARKS[k])); };
   body.onBeforeCompile = s => { mark(s, 'body');
     s.uniforms.tWeave = { value: weave }; s.uniforms.uDust = uDust;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tWeave; uniform float uDust; float cloth_=0.;')
