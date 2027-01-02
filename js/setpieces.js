@@ -8,7 +8,7 @@ export async function createSetpieces(G, U) {
   const gy = (x, z) => G.terrain?.height?.(x, z) ?? 0, v = (x, y, z) => new THREE.Vector3(x, y, z), M = () => G.missions, S = () => G.survival;
   const rnd = (i => () => (i = (i * 16807) % 2147483647) / 2147483647)(4242);
   const std = (c, r = .7, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...(e ? { emissive: e, emissiveIntensity: 1 } : {}) });
-  const mat = { bone: std(0xc9c0ae), dark: std(0x2b2d30, .6), teal: std(0x0f5e63, .6), alu: std(0x9a9890, .42, .85), ti: std(0xa9a39a, .3, .9), dust: std(0x8d6242, .95), lime: std(0xd7e04a, .5, 0, 0xd7e04a), paper: std(0xd9cfb6, .9) };
+  const mat = { bone: std(0xc9c0ae), dark: std(0x2b2d30, .6), teal: std(0x1b2c5c, .6), alu: std(0x9a9890, .42, .85), ti: std(0xa9a39a, .3, .9), dust: std(0x8d6242, .95), lime: std(0xd7e04a, .5, 0, 0xd7e04a), paper: std(0xd9cfb6, .9) };
   const mesh = (g, m, x = 0, y = 0, z = 0, par) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; par?.add(o); return o; };
   const cyl = (r0, r1, l, n = 14) => new THREE.CylinderGeometry(r0, r1, l, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const spawn = name => { try { return G.props?.spawn?.(name) ?? null; } catch { return null; } };

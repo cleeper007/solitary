@@ -1,6 +1,8 @@
 # Solitary: story and module contract
 
 Tone: Rodney is dry, warm, short sentences, British spelling. Never an em dash. Physics stays honest. Nothing cosmic or mystical: the life here is native, small, strange and real.
+Motion always has a cause: no random timers or noise driving a body, a creature or a machine.
+Livery: NASA and United States, navy #1b2c5c, red #99202c, white #e6e3da. Plain lettering and our own patch, never the official NASA insignia or logotype.
 The rule for play: **every chore has an exploration shortcut**. Curiosity is the fastest way to survive.
 
 ## What happened (canon)
@@ -25,6 +27,8 @@ The Hollow is a separate space directly below the bowl, around (730, -300, 480):
 | js/hollow.js | hollow | the hole, the cave, drifters, slow glass, the Neighbour |
 | js/life.js | life | surface species: threads, lanterns, skimmers |
 | js/explore.js, controller.js, ui*.js, css | explore | listener pulse, jet pack, signals on compass and map, field notes, HUD |
+| js/tasks.js | tasks | one gesture recipe per kind of job: clip pieces, tool, contact beats. controller.js turns and steps Rodney into place, then plays it |
+| js/flags.js | flags | the US flags round the station: one cloth, a ring of instanced ones, all moved by `G.env.wind` |
 | js/sites.js, js/companion.js | sites | Heron stage, Splinter crater, Grandad the old rover |
 | js/audio.js | audio | every new sound |
 | js/missions.js, story.js, lore.js, inventory.js, survival.js, main.js | lead | flow, words, balance |
