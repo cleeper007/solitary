@@ -29,6 +29,7 @@ export async function createSetpieces(G, U) {
     tube() { const g = new THREE.Group(); mesh(cyl(.012, .012, .15), mat.ti, 0, .02, 0, g).rotation.z = Math.PI / 2; mesh(cyl(.016, .016, .02), mat.dark, .076, .02, 0, g).rotation.z = Math.PI / 2; g.scale.setScalar(1.6); return g; },
     note() { const g = new THREE.Group(); mesh(box(.16, .004, .11), mat.paper, 0, .035, 0, g).rotation.set(.12, .4, .05); const s = new THREE.DodecahedronGeometry(.07, 1); s.scale(1.3, .7, 1); mesh(s, std(0x4a4540, .95), .04, .06, .01, g); return g; },
     cairn() { const g = new THREE.Group(); let y = 0; for (const [r, hgt] of [[.42, .26], [.33, .2], [.27, .19], [.2, .15], [.12, .1]]) { const s = new THREE.IcosahedronGeometry(r, 3), p = s.attributes.position, k = rnd() * 9; for (let i = 0; i < p.count; i++) { const x = p.getX(i), yy = p.getY(i), z = p.getZ(i), n = 1 + .09 * Math.sin(x * 9 + k) * Math.cos(z * 11 + k) + .05 * Math.sin(yy * 23 + k); p.setXYZ(i, x * n, yy / r * hgt * .62 * n, z * n * .86); } s.computeVertexNormals(); const o = mesh(s, std([0x5a4e45, 0x6d5644, 0x4b4642][Math.floor(rnd() * 3)], .96), (rnd() - .5) * .06, y + hgt * .5, (rnd() - .5) * .06, g); o.rotation.y = rnd() * 6; y += hgt * .96; } return g; },
+    brush() { const g = new THREE.Group(); mesh(cyl(.013, .016, .24, 12), mat.teal, 0, -.01, 0, g); mesh(box(.28, .035, .05), mat.alu, 0, -.14, .0, g); const b = mesh(box(.27, .075, .036), mat.dust, 0, -.19, 0, g); b.castShadow = false; return g; }, // a wide soft dust brush held upright, bristles down
     stake() { const g = new THREE.Group(); mesh(cyl(.012, .012, 1.1, 8), mat.alu, 0, .5, 0, g); const f = mesh(box(.2, .12, .004), mat.lime.clone(), .1, .98, 0, g); f.material.emissiveIntensity = .05; return g; },
   };
   const build = (name, ...a) => spawn(name) ?? standin(name, ...a); const standin = (name, ...a) => { const o = make[name](...a); o.userData.standin = true; return o; };
@@ -40,7 +41,7 @@ export async function createSetpieces(G, U) {
     for (const f of M().FINDS) { const it = G.interactables.find(k => k.id === f.id); if (!it) continue; const o = f.kind === 'tube' ? make.tube() : make.note(); put(o, it.pos.x, it.pos.z, { y: .005, yaw: rnd() * 6 }); group.add(o); items[f.id] = o; }
     site.clay.forEach((c, i) => { const s = make.stake(); put(s, c.x + 1.6, c.z + .6, { tilt: false, yaw: rnd() * 6 }); group.add(s); });
     group.add(put(make.cairn(), -97, 85.2, { tilt: false }));
-    for (let i = 0; i < 5; i++) { const it = G.interactables.find(k => k.id === 'debris_' + i); if (!it) continue; const o = spawn('debris_' + i) ?? make.debris(i); put(o, it.pos.x, it.pos.z, { yaw: rnd() * 6 }); group.add(o); items['debris_' + i] = o; }
+    for (let i = 0; i < 5; i++) { const it = G.interactables.find(k => k.id === 'debris_' + i); if (!it) continue; const o = spawn('debris_' + i) ?? make.debris(i); const yaw = rnd() * 6; o.userData = { ...o.userData, x: it.pos.x, z: it.pos.z, yaw, off: false }; put(o, it.pos.x, it.pos.z, { yaw }); group.add(o); items['debris_' + i] = o; }
     for (let i = 0; i < 6; i++) { const it = G.interactables.find(k => k.id === 'beacon_' + i); if (!it) continue; const o = build('pad_beacon'); o.traverse(m => { if (m.isMesh && m.material.emissive && /beacon|lamp/.test(m.material.name + m.name + (m.parent?.name ?? ''))) { m.material = m.material.clone(); (o.lit ??= []).push(m.material); } }); if (!o.lit && o.nodes?.beacon_light?.material) o.lit = [o.nodes.beacon_light.material]; put(o, it.pos.x, it.pos.z, { tilt: false }); group.add(o); items['beacon_' + i] = o; }
     if (M().PANTRY) { const o = spawn('crate'); if (o) { put(o, M().PANTRY.x, M().PANTRY.z, { y: -.22, yaw: .7 }); group.add(o); items.pantry = o; } }
     for (const c of M().CORES ?? []) { const p = M().posOf(c.id); if (!p) continue; const o = make.stake(); put(o, p.x + .5, p.z + .3, { tilt: false, yaw: rnd() * 6 }); group.add(o); items[c.id] = o; }
@@ -51,19 +52,19 @@ export async function createSetpieces(G, U) {
       const pl = at(.95, -.5); mesh(cyl(.24, .26, .05, 32), mat.ti, pl.x, pl.y + .03, pl.z, g); mesh(cyl(.07, .07, .42), mat.dark, pl.x, pl.y + .26, pl.z, g);
       const add = (n, dx, dz, y, yaw) => { const o = spawn(n); if (o) { put(o, s.x + dx, s.z + dz, { y, yaw }); g.add(o); } return o; }; const bx = add('crate', -1.5, .9, -.03, .8), lid = node(bx, 'crate_lid'); if (lid) lid.rotation.x = -1.9; cells = []; for (let i = 0; i < 3; i++) { const o = add('battery_cell', -.95 + i * .2, 1.25 + (i % 2) * .16, 0, i * 2); if (o) cells.push(o); } add('cable_spool', 1.1, .8, 0, .3);
       const run = [hub.clone().add(v(.12, .02, .05)), at(.35, .3).add(v(0, .03, 0))]; for (let k = 1; k < 13; k++) { const d = k * 3.4 + 1, w = Math.sin(k * 1.7) * .7; run.push(at(dir.x * d - dir.z * w, dir.z * d + dir.x * w).add(v(0, .025, 0))); } mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), 120, .013, 5), mat.dark, 0, 0, 0, g);
-      group.add(g); G.colliders?.push({ type: 'cyl', x: s.x, z: s.z, r: .55, y0: c.y - 1, y1: c.y + 1.4 }); }
+      group.add(g); G.colliders?.push({ type: 'cyl', x: s.x, z: s.z, r: .4, y0: c.y - 1, y1: c.y + 1.4 }); }
     relay = build('relay_deployed'); put(relay, site.relaySite.x, site.relaySite.z, { tilt: false, yaw: 0 }); group.add(relay);
   }
   let relayYaw = 0;
   P.sync = () => { // match visuals to story state
     if (!M()?.state) return; buildAll(); if (!built) return; const st = M().state, f = st.flags;
-    for (const x of M().FINDS) if (items[x.id]) items[x.id].visible = !st.found.includes(x.id);
-    for (let i = 0; i < 5; i++) if (items['debris_' + i]) items['debris_' + i].visible = !!st.debris[i] && (st.running || G.shot);
-    for (let i = 0; i < 6; i++) if (items['beacon_' + i]) items['beacon_' + i].visible = !!st.beacons[i];
+    for (const x of M().FINDS) if (items[x.id]) items[x.id].visible = !st.found.includes(x.id) || load?.id === x.id;
+    for (let i = 0; i < 5; i++) if (items['debris_' + i]) { const o = items['debris_' + i]; o.visible = st.running || G.shot; if (load?.o !== o && !fly.some(f => f.o === o) && o.userData.off !== !st.debris[i]) { o.userData.off = !st.debris[i]; if (o.userData.off) clearSpot(i, o); else put(o, o.userData.x, o.userData.z, { yaw: o.userData.yaw }); } }
+    for (let i = 0; i < 6; i++) if (items['beacon_' + i]) items['beacon_' + i].visible = !!st.beacons[i] || pegged === i;
     if (items.pantry) items.pantry.visible = !!f.pantry; for (const c of M().CORES ?? []) if (items[c.id]) items[c.id].visible = !!f.pantry;
-    for (const o of cells) o.visible = !f.cellsTaken;
-    relay.visible = !!f.relayUp; const carry = !!G.inventory?.count?.('relay') && !S()?.seated;
-    if (carry && !packOff) { pack ??= build('relay_packed'); try { packOff = G.player?.attach?.(pack, 'back', pack.userData.standin ? { pos: [0, 0, -.13] } : undefined) ?? null; } catch (e) { console.warn(e); } } else if (!carry && packOff) { try { packOff(); } catch { /* gone */ } pack?.removeFromParent(); packOff = null; }
+    if (f.cellsTaken || G.controller?.task?.it.id !== 'sounder_cell') for (const o of cells) o.visible = !f.cellsTaken;
+    relay.visible = !!f.relayUp; const onBack = !!G.inventory?.count?.('relay') && !S()?.seated; if (packDown && onBack) return;
+    if (onBack && !packOff) { pack ??= build('relay_packed'); try { packOff = G.player?.attach?.(pack, 'back', pack.userData.standin ? { pos: [0, 0, -.13] } : undefined) ?? null; } catch (e) { console.warn(e); } } else if (!onBack && (packOff || pack?.parent)) { try { packOff?.(); } catch { /* gone */ } pack?.removeFromParent(); packOff = null; }
     const n = Math.min(4, Math.ceil((G.inventory?.bed?.clay || 0) / 2)); while (bags.length < n) { const b = build('clay_bag'); if ((G.rover?.addCargo?.(b) ?? -1) < 0) break; bags.push(b); } while (bags.length > n) { const b = bags.pop(), i = G.rover?.cargo?.indexOf?.(b) ?? -1; if (i >= 0) G.rover.removeCargo(i); else b.removeFromParent(); }
     if (S()?.st.linked && !cable && G.rover?.pos) { const a = v(G.rover.pos.x, G.rover.pos.y + .75, G.rover.pos.z), b = v(-7.3, .8, 2.4), pts = [a]; for (let k = 1; k < 9; k++) { const q = a.clone().lerp(b, k / 9); q.x += Math.sin(k * 1.9) * .5; q.z += Math.cos(k * 1.4) * .5 + 5.5 * Math.sin(k / 9 * Math.PI); q.y = gy(q.x, q.z) + .03; pts.push(q); } pts.push(b); cable = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, .018, 6), mat.dark, 0, 0, 0, group); } else if (!S()?.st.linked && cable) { cable.removeFromParent(); cable.geometry.dispose(); cable = null; }
   };
@@ -98,18 +99,48 @@ export async function createSetpieces(G, U) {
   G.events.on('ready', () => { G.missions && P.sync(); });
 
   let t = 0, jet = null; const gp = v(0, 0, 0), gd = v(0, 0, 0);
-  // doors that swing, and the tool in her hand while she works
-  const ease = (o, ax, to, dt, k = 1.6) => { if (o) o.rotation[ax] += clamp1(to - o.rotation[ax], k * dt); }, clamp1 = (d, m) => Math.max(-m, Math.min(m, d));
-  const doors = dt => { const st = M().state, pl = G.props?.placed; if (pl) for (let i = 0; i < 3; i++) ease(node(pl['pod_' + i], 'pod_door'), 'y', st.pods[i] ? 2 : 0, dt); if (items.pantry) ease(node(items.pantry, 'crate_lid'), 'x', st.flags.pantry === 2 ? -1.9 : 0, dt); if (ship?.visible) ease(G.props?.wayfarerNodes?.hatch ?? node(ship, 'hatch'), 'y', st.flags.landed && st.landing == null | st.landing > 5 ? -1.8 : 0, dt, .5); };
-  const TOOL = [[/^clay_/, () => G.inventory?.tools?.drill ? 'drill' : 'scoop'], [/^core_/, () => 'drill'], [/^beacon_/, () => 'hammer'], [/^mast$/, () => 'welder'], [/^sounder$/, () => M().state.flags.pinged ? 'welder' : null], [/^breach_/, () => 'patch_roll']], cache = {}; let held = null, heldOff = null, rest = 0;
-  const hands = dt => { const p = G.controller?.prompt, want = p && p.progress > 0 && p.hold > .3 ? TOOL.find(k => k[0].test(p.id))?.[1]() ?? null : null; if (want) rest = .25; else if ((rest -= dt) > 0) return; if (want === held) return; if (heldOff) { try { heldOff(); } catch { /* gone */ } cache[held]?.removeFromParent(); heldOff = null; } held = want; if (want) { const o = cache[want] ??= spawn(want); if (o) heldOff = G.player?.attach?.(o, 'handR') ?? null; } };
+  // doors swing as heavy things do: slow to start, soft to stop
+  const swing = (o, ax, to, dt, w = 2.1) => { if (!o) return; const v0 = o.userData.v ?? 0, x = o.rotation[ax]; if (Math.abs(to - x) < .001 && Math.abs(v0) < .001) return; const a = w * w * (to - x) - 2 * w * v0; o.userData.v = v0 + a * dt; o.rotation[ax] = x + o.userData.v * dt; if (!o.matrixAutoUpdate) { o.updateMatrix(); o.updateMatrixWorld(true); } }; // the pods are frozen in place, so a moving door says so itself
+  const doors = dt => { const st = M().state, pl = G.props?.placed; dt = Math.min(dt, .05); if (pl) for (let i = 0; i < 3; i++) swing(node(pl['pod_' + i], 'pod_door'), 'y', st.pods[i] ? 2 : 0, dt); if (items.pantry) swing(node(items.pantry, 'crate_lid'), 'x', st.flags.pantry === 2 ? -1.9 : 0, dt); if (ship?.visible) swing(G.props?.wayfarerNodes?.hatch ?? node(ship, 'hatch'), 'y', st.flags.landed && st.landing == null | st.landing > 5 ? -1.8 : 0, dt, .9); };
+
+  // ------------------------------------------------------------------ what is in the working hand. controller.js says which tool and when: out at the belt, back at the belt
+  const GRIP = { hammer: [.75, 0, 0], scoop: [2.15, 0, 0], drill: [.45, 0, 0] }, cache = {}; let held = null, heldOff = null, heldK = 0;
+  const hands = dt => {
+    const want = G.controller?.tool ?? null; if (held && heldK < 1) { heldK = Math.min(1, heldK + dt / .16); cache[held]?.scale.setScalar(.4 + .6 * heldK); } if (want === held) return;
+    if (heldOff) { try { heldOff(); } catch { /* gone */ } cache[held]?.removeFromParent(); heldOff = null; } held = want; heldK = 0; if (want) { const o = cache[want] ??= spawn(want) ?? make[want]?.(); if (o) heldOff = G.player?.attach?.(o, 'handR', { scale: .4, rot: GRIP[want] }) ?? null; } };
+
+  // ------------------------------------------------------------------ things picked up, put down and thrown. They follow the glove from the moment it closes on them
+  let load = null, sack = null, fly = [], packDown = null, unfold = 1, pegged = null; const hp = v(0, 0, 0), q0 = new THREE.Quaternion(), Y = v(0, 1, 0);
+  const grab = (o, id, { ahead = .22, sag = 0, drop = 'rest', keep = 99 } = {}) => { if (!o) return; if (load) setDown(); load = { o, id, t: 0, ahead, sag, drop, keep, p0: o.position.clone(), q0: o.quaternion.clone(), yaw: G.player.yaw, home: o.position.clone(), homeQ: o.quaternion.clone() }; o.visible = true; };
+  const setDown = () => { const l = load; load = null; if (!l) return; if (l.drop === 'hide') l.o.visible = false; else fly.push({ o: l.o, a: l.o.position.clone(), b: l.home, q: l.o.quaternion.clone(), q1: l.homeQ, t: 0, T: .45, up: .05, spin: 0 }); };
+  function carry(dt) {
+    const P_ = G.player; if (load) { const l = load, k = G.controller?.task; l.t += dt; const b = P_.sockets?.handR; if (b) { b.getWorldPosition(hp); hp.x += Math.sin(P_.yaw) * l.ahead + Math.cos(P_.yaw) * l.ahead * .5; hp.z += Math.cos(P_.yaw) * l.ahead - Math.sin(P_.yaw) * l.ahead * .5; hp.y -= l.sag; const u = Math.min(1, l.t / .3), e = u * u * (3 - 2 * u); l.o.position.lerpVectors(l.p0, hp, e); l.o.quaternion.copy(l.q0).premultiply(q0.setFromAxisAngle(Y, P_.yaw - l.yaw)); } if (l.t > l.keep || (l.keep === 99 && (k?.it.id !== l.id || k.dropped))) setDown(); }
+    for (let i = fly.length - 1; i >= 0; i--) { const f = fly[i]; f.t += dt; const u = Math.min(1, f.t / f.T); f.o.position.lerpVectors(f.a, f.b, u); f.o.position.y += f.up * 4 * u * (1 - u); f.o.quaternion.slerpQuaternions(f.q, f.q1, u); if (f.spin) f.o.rotateX(Math.sin(u * Math.PI) * f.spin); if (u >= 1) { fly.splice(i, 1); if (f.spin) { G.fx?.burst?.('land', f.b, { strength: 1.3 }); G.audio?.play?.('rock', { pos: f.b }); } } }
+    if (unfold < 1 && relay) { unfold = Math.min(1, unfold + dt / 1.3); openRelay(); }
+  }
+  const openRelay = () => { const u = unfold, a = 1 - (1 - Math.min(1, u / .6)) ** 3, b = Math.max(0, (u - .45) / .55), e = b * b * (3 - 2 * b); relay.scale.set(.55 + .45 * a, .38 + .62 * a, .55 + .45 * a); const el = node(relay, 'dish_el'); if (el) el.rotation.x = -(1 - e) * 1.35; };
+  const clearSpot = (i, o) => { const c = M().clearOf(i); return put(o, c.x, c.z, { y: .02, yaw: 1 + i * 2.1 }); };
+  G.events.on('interactEvent', e => {
+    const id = e.id ?? ''; if (!built) return; if (e.event === 'grab') { if (/^debris_/.test(id)) grab(items[id], id, { ahead: .3 }); else if (id === 'sounder_cell') { const o = cells.find(c => c.visible); if (o) o.visible = false; } else if (e.action === 'load') { const o = sack ??= build('clay_bag'), p = G.player; group.add(o); o.position.set(p.pos.x + Math.sin(p.yaw) * .42, p.pos.y, p.pos.z + Math.cos(p.yaw) * .42); o.quaternion.identity(); grab(o, id, { ahead: .1, sag: .3, drop: 'hide' }); } }
+    if (e.event === 'hit' && pegged != null) { const o = items['beacon_' + pegged]; if (o) o.position.y -= .1; } });
+  G.events.on('preview', e => {
+    if (!built) return; if (/^beacon_/.test(e.id)) { const i = +e.id.slice(7), o = items[e.id]; pegged = e.on ? i : null; if (o) { o.visible = e.on; o.position.y = gy(o.position.x, o.position.z) + (e.on ? .2 : 0); } }
+    if (e.id === 'relay_site') { if (e.on && pack && packOff) { const a = pack.getWorldPosition(v(0, 0, 0)), q = pack.getWorldQuaternion(new THREE.Quaternion()); packOff(); packOff = null; group.attach(pack); const s = M().site.relaySite; fly.push({ o: pack, a, b: v(s.x, gy(s.x, s.z) + .46, s.z), q, q1: new THREE.Quaternion().setFromAxisAngle(Y, G.player.yaw), t: 0, T: .7, up: .12, spin: 0 }); packDown = 1; } else { packDown = null; P.sync(); } } });
+  G.events.on('use', d => {
+    const id = d?.id ?? ''; if (!built) return;
+    if (/^debris_/.test(id) && items[id]) { const i = +id.slice(7), o = items[id], a = o.position.clone(), q = o.quaternion.clone(); load = null; clearSpot(i, o); const b = o.position.clone(), q1 = o.quaternion.clone(), D = a.distanceTo(b), T = .6 + D * .13; o.position.copy(a); o.quaternion.copy(q); fly.push({ o, a, b, q, q1, t: 0, T, up: 3.71 * T * T / 8, spin: 2.2 }); } // a real arc at Martian gravity
+    else if (/^(tube|log)_/.test(id) && items[id]?.visible) grab(items[id], id, { ahead: .07, drop: 'hide', keep: 1.05 });
+    else if (/^beacon_/.test(id)) { if (items[id]) items[id].position.y = gy(items[id].position.x, items[id].position.z); pegged = null; }
+    else if (load?.drop === 'hide') setDown(); // tipped in
+    if (id === 'relay_site') { packDown = null; unfold = 0; fly = fly.filter(f => f.o !== pack); } });
+  G.events.on('missionsReset', () => { load = null; fly = []; packDown = null; pegged = null; unfold = 1; if (relay) relay.scale.setScalar(1); });
   const gloveJet = () => { // the leak you can see: ice crystals spraying from the left glove until it is sealed
     const on = !G.shot && S()?.s.integrity < 60 && M()?.state?.running && M().state.idx === 0 && !S().dead; if (!on) { if (jet) { jet.stop?.(); jet = null; } return; }
     const b = G.player?.bone?.('hand.L'); if (!b) return; b.getWorldPosition(gp); const y = G.player.yaw; gd.set(Math.cos(y) * .9, .35, -Math.sin(y) * .9); jet ??= G.fx?.emitter?.('vent', { pos: gp, dir: gd, rate: .8, scale: .35 }) ?? null; if (jet) { jet.pos?.copy?.(gp); jet.dir?.copy?.(gd); } };
   P.update = dt => {
     intro.update(dt);
     if (dt) gloveJet(); if (!built) return; if ((t += dt) > .5) { t = 0; P.sync(); if (!P.titleOn && !P.busy && G.time.scale === .12) G.time.scale = 1; }
-    if (dt) { landing(dt); if (M().state) { doors(dt); hands(dt); } } const st = M().state; if (st.beacons.some(b => b)) { const ph = G.time.elapsed; for (let i = 0; i < 6; i++) for (const m of items['beacon_' + i]?.lit ?? []) m.emissiveIntensity = (Math.sin(ph * 3.1 - i * .5) > .2 ? 14 : 1.2); }
+    if (dt) { landing(dt); if (M().state) { doors(dt); hands(dt); carry(dt); } } const st = M().state; if (st.beacons.some(b => b)) { const ph = G.time.elapsed; for (let i = 0; i < 6; i++) for (const m of items['beacon_' + i]?.lit ?? []) m.emissiveIntensity = (Math.sin(ph * 3.1 - i * .5) > .2 ? 14 : 1.2); }
   };
   return P;
 }

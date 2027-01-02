@@ -89,9 +89,9 @@ export async function createHollow(G) {
   function silent(inside) { if (film) { cine(null, {}); done(); } if (inside) { bring(); P.pos.y = height(P.pos.x, P.pos.z); collide(P.pos); P.grounded = true; P.object.position.copy(P.pos); } else { release(); } C?.reset?.(); }
 
   /* ---------------------------------------------------------------- things to use */
-  const holeIt = { id: 'hollow_in', pos: new V3(top.x, top.y, top.z), radius: HOLE.r + 2.9, label: () => 'Climb down', hold: 1.5, anim: 'kneel_work', enabled: () => hole.group.visible && !hole.playing && !H.active && !film, onUse: enter };
-  const outIt = { id: 'hollow_out', pos: ROPE, radius: 1.9, label: () => 'Climb up', hold: 1.2, enabled: () => H.active && !film, onUse: exit };
-  const knockIt = { id: 'neighbour', pos: new V3(STONE.x, -302.3, STONE.z), radius: 2, label: () => 'Knock on the rock', hold: .7, anim: 'interact', enabled: () => H.active && !film && !H.contact, onUse: () => begin() };
+  const holeIt = { id: 'hollow_in', pos: new V3(top.x, top.y, top.z), radius: HOLE.r + 2.9, label: () => 'Climb down', hold: 1.5, anim: 'kneel', go: false, enabled: () => hole.group.visible && !hole.playing && !H.active && !film, onUse: enter };
+  const outIt = { id: 'hollow_out', pos: ROPE, radius: 1.9, label: () => 'Climb up', hold: 1.2, anim: 'climb', enabled: () => H.active && !film, onUse: exit };
+  const knockIt = { id: 'neighbour', pos: new V3(STONE.x, -302.3, STONE.z), radius: 2, label: () => 'Knock on the rock', hold: .7, anim: 'knock', enabled: () => H.active && !film && !H.contact, onUse: () => begin() };
   G.interactables.push(holeIt, outIt, knockIt); const lid = { type: 'cyl', x: top.x, z: top.z, r: HOLE.r * .96, y0: top.y - 6, y1: top.y + 1.2, off: true, seeThrough: true }; G.colliders.push(lid);
 
   /* ---------------------------------------------------------------- call and answer */
