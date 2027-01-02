@@ -2,7 +2,7 @@
 
 Third-person Mars survival game that runs in the browser, built with three.js.
 
-You are Tess. Seventy two sols ago the last ship off Mars could lift three people and there were four of you. Five more are on their way, something has just blown up in the sky, and the radio is dead. Get the station talking again before they fly past. Also, something under the ground has started knocking.
+You are Rodney. Seventy two sols ago the last ship off Mars could lift three people and there were four of you. Five more are on their way, something has just blown up in the sky, and the radio is dead. Get the station talking again before they fly past. Also, something under the ground has started knocking.
 
 ## Out there
 

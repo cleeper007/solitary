@@ -1,4 +1,4 @@
-// The opening: who Tess is, why she is alone, who is coming, what just fell on her and what is at stake. About 75 seconds, five beats.
+// The opening: who Rodney is, why Rodney is alone, who is coming, what just fell and what is at stake. About 75 seconds, five beats.
 // A beat is a list of shots. Each shot sets up everything it needs in start(), so any beat can be jumped to and the whole thing can be dropped at any moment:
 // finish() is the only way out and always leaves the same playable state. Time runs on the game clock, so a hidden tab simply waits.
 import * as THREE from 'three';
@@ -9,21 +9,21 @@ const TEXT = {
   ill: 'There were four of us. Then Ruiz fell ill, and the only surgery was in orbit.',
   three: 'The Heron was built to lift four. By that winter it could lift three.',
   stay: 'So I stayed. It was not brave. It was subtraction.',
-  heron: ['Heron', 'Someone is already on the way to you, Tess. Eighty six sols.'],
-  light: ['Tess', 'I will leave a light on.'],
+  heron: ['Heron', 'Someone is already on the way to you, Rodney. Eighty six sols.'],
+  light: ['Rodney', 'I will leave a light on.'],
   panels: 'I kept the panels clean.',
   lit: 'I kept the light on.',
   cairn: 'House rule: a stone on the cairn before you leave. I put one there for staying.',
   mast: 'That mast is the only ear I have.',
-  kettle: ['Wayfarer', 'Cairn, Wayfarer. Five of us, fourteen sols out. Put the kettle on, Tess.'],
-  cups: ['Tess', 'It has been on since Sol 140. How do you all take it?'],
+  kettle: ['Wayfarer', 'Cairn, Wayfarer. Five of us, fourteen sols out. Put the kettle on, Rodney.'],
+  cups: ['Rodney', 'It has been on since Sol 140. How do you all take it?'],
   lag: 'Half a minute later: thirteen seconds there, thirteen back', // they are 3.8 million kilometres out
   snores: ['Wayfarer', 'Hot. I should warn you, Haddad snores and Brandt sings, and we are all so looking forw'],
   ow: 'Ow. Right. Start with the noise.',
   glove: 'Glove seal. That hiss is my air, leaving.',
   down: 'And the mast is down. No mast, no radio.',
   stakes: 'If they have not heard from me by Sol 224, they fly past. Twelve sols, then.',
-  gist: ['Sol 212', 'Seventy two sols ago the last ship home could lift three, so Tess stayed behind to mind Cairn Station alone.',
+  gist: ['Sol 212', 'Seventy two sols ago the last ship home could lift three, so Rodney stayed behind to mind Cairn Station alone.',
     'Five more are on their way, but something has just come apart in the sky: the mast is down and the radio is dead. If they hear nothing by Sol 224, they fly past.'],
   next: ['Space: next', 'Tap: next'], all: ['Hold to skip', 'Hold to skip'], go: ['Space to begin', 'Tap to begin'],
 };
@@ -73,7 +73,7 @@ export function createIntro(G, U, { sync = () => {} } = {}) {
   const root = h('div.intro', h('div.bar.t'), h('div.bar.b'), el.sol, el.sub, el.hint, el.gist); const fill = h('u');
   let solT = 0, subT = 0;
   const title = (a, b, d = 3.4) => { el.sol.replaceChildren(a, b ? h('small', b) : ''); el.sol.classList.remove('gone'); solT = d; };
-  const say = (k, d = 9) => { if (!U.settings.subtitles && k !== 'stakes') return; const t = TEXT[k], who = Array.isArray(t) ? t[0] : null; el.sub.replaceChildren(who ? h('b', who) : '', who ? t[1] : t); el.sub.classList.toggle('us', who === 'Tess'); el.sub.classList.remove('gone'); subT = d; };
+  const say = (k, d = 9) => { if (!U.settings.subtitles && k !== 'stakes') return; const t = TEXT[k], who = Array.isArray(t) ? t[0] : null; el.sub.replaceChildren(who ? h('b', who) : '', who ? t[1] : t); el.sub.classList.toggle('us', who === 'Rodney'); el.sub.classList.remove('gone'); subT = d; };
   const hush = () => { subT = solT = 0; el.sub.classList.add('gone'); el.sol.classList.add('gone'); };
   const voice = (sec, vol = 1) => { if (has('play', 'voice')) sfx('voice', { len: sec, vol }); else sfx('transmission', { vol }); };
 

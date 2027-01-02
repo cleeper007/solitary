@@ -1,4 +1,4 @@
-// The thing underneath: species, signals and what Tess writes about them. Data only.
+// The thing underneath: species, signals and what Rodney writes about them. Data only.
 export const SPECIES = [
   { id: 'thread', name: 'Threads', tag: 'the first ones', where: 'In the crack under the Splinter', hint: 'Something in the new crater is holding on to the warmth.',
     say: 'That is not frost. Frost does not lean towards you.',
@@ -36,7 +36,7 @@ export const SIGNALS = [
 export const PAGES = {
   left: ['How I came to be alone', 'People will ask. Sol 140: Ruiz went grey at breakfast and by supper he had a burst appendix and a fever of forty. The only surgery that could help was in orbit. The Heron was our way up, and the Heron had lost a tank to the winter. Halvorsen did the sums three times. It could lift three of us. Ruiz was the patient. Okafor was the doctor. Halvorsen was the only one who could fly it. That left me. It was not brave. It was subtraction.'],
   heron: ['The Heron\'s feet', 'The bottom half of the ship stays behind when the top half goes. It is still standing where they left it, with their bootprints going up to the ladder and only mine coming back. I had not been out here since. I told myself it was the distance. It is a hundred and eighty metres.'],
-  ruiz: ['Ruiz\'s card, taped inside the hatch', '"Tess. They tell me I was not making sense, so here it is in writing. Take the thruster pack, we cannot carry it. Eat my chocolate. Do not be noble about the chocolate. We will keep a chair for you. M.R."'],
+  ruiz: ['Ruiz\'s card, taped inside the hatch', '"Rodney. They tell me I was not making sense, so here it is in writing. Take the thruster pack, we cannot carry it. Eat my chocolate. Do not be noble about the chocolate. We will keep a chair for you. M.R."'],
   splinter: ['The Splinter', 'The big piece came down here. Iron, mostly, still warm the next morning, standing in a hole it made itself. It punched through the dry crust and cracked whatever is under it. There is a smell on the glove sampler. Salt. Water.'],
   knock: ['Three in the morning', 'Three knocks. Evenly spaced, through the floor, up the legs of the bunk. Pipes do not do that. Ice does not do that. I lay there and counted for the next one like a child after lightning. I have been alone for seventy three sols and I know every noise this station makes.'],
   answer: ['It knocked back', 'I fired a hammer blow into the bottom of Little Bowl and the ground returned the echo, as it should. Then it returned three more that were not mine. Then the floor of the bowl fell in. I am choosing to take that as an invitation.'],

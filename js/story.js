@@ -1,4 +1,4 @@
-// All the words. Tess's log, radio scripts, places, endings. Data only.
+// All the words. Rodney's log, radio scripts, places, endings. Data only.
 export const LOG = {
   wake: ['Sol 212, afternoon', 'Something about the size of a delivery van came apart eleven kilometres up. The air here is thin enough that quite a lot of it kept going. I was outside, fixing a dust cover. The dust cover is fine.'],
   inside: ['Sol 212, indoors', 'Inside, on station air. "Inside" is generous. The gauge reads nine kilopascals and I can hear the walls, which you should not be able to do.'],
@@ -50,7 +50,7 @@ export const SAY = {
   holed: 'The floor of the bowl just fell in. Right. That is an invitation or a warning.',
   below0: 'They are coming. Fine. Before they get here, I would like to know who already lives here.',
   hollow: 'Plus four degrees. Plus four. There is air down here you could nearly lean on.',
-  hello: 'Hello. Yes. Hello. I am Tess. I live upstairs.',
+  hello: 'Hello. Yes. Hello. I am Rodney. I live upstairs.',
   allsix: 'Six. Six living things, on a dead planet. Somebody owes me a much bigger notebook.',
   jet: 'Cold gas, four nozzles. Jump, then hold. Ruiz used to say it was for emergencies. He did not say whose.',
   heroncell: 'Fuel cell. She will not need it. The station will.',
@@ -144,7 +144,7 @@ export const RADIO = {
       { us: ['Unload it. What do you need from me?', 'I had other plans, but a storm ate them. What do you need?'] },
       { them: 'A pad with nothing loose on it, six lights in a ring, and a station that can hold six people. Can you do that by yourself?' },
       { us: ['I have been doing everything by myself. Ask me something hard.', 'Yes. Bring coffee.'] },
-      { them: 'We have been drinking this coffee for seven months. We will bring you what is left as a warning. Wayfarer out. It is very good to hear you, Tess.' },
+      { them: 'We have been drinking this coffee for seven months. We will bring you what is left as a warning. Wayfarer out. It is very good to hear you, Rodney.' },
     ],
   },
   call_0: {
@@ -163,7 +163,7 @@ export const RADIO = {
   call_1: {
     who: 'Dr Haddad',
     lines: [
-      { them: 'Tess, it is Haddad. Medical question first. Are you eating?' },
+      { them: 'Rodney, it is Haddad. Medical question first. Are you eating?' },
       { us: ['Mustard, mostly.', 'Define eating.'] },
       { them: 'I was afraid of that. The first crew buried a winter pantry and never needed it. It is in their paper notes, which nobody scanned. Except that I did, because it is a long flight. I am putting it on your map.' },
       { them: 'That was the doctor. This is the geologist. If you pass a good rock, chip me a core. Lake floor, foot of the cliff, or the river on top. Any of them. I have been looking at that crater through a window for seven months.' },
@@ -203,7 +203,7 @@ export const RADIO = {
       { them: 'Cairn, Wayfarer, go ahead. You sound odd. Is that good odd or hull breach odd?' },
       { ask: [['tell', 'There is something alive under Little Bowl. I have met it.'], ['keep', 'Just checking the line. All quiet here.']] },
     ],
-    tell: [{ them: 'Say again?' }, { us: ['It knocks. I knock back. It is very polite.', 'I have six species in a notebook and one of them counts to five.'] }, { them: 'Tess, this is Haddad. I have put everyone else out of the room. Start at the beginning and do not leave out a single thing.' }, { sys: 'You talk until the relay sets.' }, { them: 'We will come in on the far side of the pad, away from the bowl. Nobody digs. Nobody so much as stamps. You will introduce us.' }],
+    tell: [{ them: 'Say again?' }, { us: ['It knocks. I knock back. It is very polite.', 'I have six species in a notebook and one of them counts to five.'] }, { them: 'Rodney, this is Haddad. I have put everyone else out of the room. Start at the beginning and do not leave out a single thing.' }, { sys: 'You talk until the relay sets.' }, { them: 'We will come in on the far side of the pad, away from the bowl. Nobody digs. Nobody so much as stamps. You will introduce us.' }],
     keep: [{ them: 'All quiet. Copy that. You would tell me if it was not.' }, { us: ['I will tell you in person.'] }, { them: 'That is a very strange sentence and I am going to let you have it. Wayfarer out.' }],
   },
   burn: {
@@ -215,7 +215,7 @@ export const RADIO = {
       { us: ['Pressure {press} kilopascals, {water} litres in the tank, {air} kilos of oxygen in reserve.'] },
       { ready: [4, 5], them: 'Haddad has been reading your numbers out to the others. She did voices.' },
       { ready: [2, 3], them: 'That is tight for six. We have lived in tight for seven months.' },
-      { ready: [0, 1], them: 'That is thin, Tess. That is one person\'s station with six people in it. We can carry some down with us. Be honest with me.' },
+      { ready: [0, 1], them: 'That is thin, Rodney. That is one person\'s station with six people in it. We can carry some down with us. Be honest with me.' },
       { them: 'Copy. Then it is your call, Cairn. If we light this engine we are staying. Go or no go?' },
       { decide: [['go', 'Go.'], ['no', 'No go. Swing by, and send a pod.']] },
     ],
@@ -226,7 +226,7 @@ export const RADIO = {
     ],
     no: [
       { them: 'Copy, no go.' },
-      { them: 'That cannot have been easy to say. We are sending the supply pod down on its own and we will be back on the next window. Twenty six months. Keep the lights on, Tess.' },
+      { them: 'That cannot have been easy to say. We are sending the supply pod down on its own and we will be back on the next window. Twenty six months. Keep the lights on, Rodney.' },
     ],
   },
 };
@@ -241,19 +241,19 @@ export const DEATH = {
 };
 
 export const ENDINGS = {
-  landed: { title: 'Cairn Station, crew of six', lines: ['The hatch opens. Someone very tall gets the last step wrong.', '"Permission to come in?" says Dr Haddad.', '"Wipe your feet," says Tess.'] },
-  alone: { title: 'The long way round', lines: ['A light crosses the north west, right on time, and does not stop.', 'Four sols later a pod comes down with food, spare seals and a jar of truly terrible coffee.', 'Tess puts a stone on the cairn. Then she goes in to water the mustard.'] },
+  landed: { title: 'Cairn Station, crew of six', lines: ['The hatch opens. Someone very tall gets the last step wrong.', '"Permission to come in?" says Dr Haddad.', '"Wipe your feet," says Rodney.'] },
+  alone: { title: 'The long way round', lines: ['A light crosses the north west, right on time, and does not stop.', 'Four sols later a pod comes down with food, spare seals and a jar of truly terrible coffee.', 'Rodney puts a stone on the cairn. Then it is back inside to water the mustard.'] },
 };
 export const COLOUR = { // extra ending lines, picked from what the player did
   ready: ['There is not quite enough of anything. They have carried down what they could, and by morning everyone is outside with a brush.', 'It is a little cold and a little crowded. Nobody minds at all.', 'The shelf is full and the beds are made. Adeyemi looks round and says, "You cleaned."'],
-  orange: 'Soto puts an orange in her glove. It is the brightest thing in the crater.',
-  bread: 'The bread is flat and slightly square. Nobody says a word until she has finished it.',
+  orange: 'Soto puts an orange in Rodney\'s glove. It is the brightest thing in the crater.',
+  bread: 'The bread is flat and slightly square. Nobody says a word until Rodney has finished it.',
   core: 'Dr Haddad is handed a rock and goes completely silent.',
-  told: 'Before she has her helmet off, Haddad asks, very quietly, which way is downstairs.',
-  kept: 'After supper she tells them there is somebody they should meet. They will have to turn their lamps off.',
-  neighbour: 'That night there are three knocks through the floor. She gets out of bed and knocks back.',
+  told: 'Before Rodney\'s helmet is off, Haddad asks, very quietly, which way is downstairs.',
+  kept: 'After supper Rodney tells them there is somebody they should meet. They will have to turn their lamps off.',
+  neighbour: 'That night there are three knocks through the floor. Rodney gets out of bed and knocks back.',
   grandad: 'An old rover rolls up to the foot of the ladder and counts them as they come down.',
-  sounder: 'Someone asks what the cable on the rim of Little Bowl is for. She tells them to stand still and put a hand on the ground.',
+  sounder: 'Someone asks what the cable on the rim of Little Bowl is for. Rodney tells them to stand still and put a hand on the ground.',
 };
 export const POOL = [ // morning lines for sols without their own entry
   'Slept. Checked the pressure before I opened my eyes, which is a sound you can learn.',
@@ -262,7 +262,7 @@ export const POOL = [ // morning lines for sols without their own entry
   'Did the sums on water again. They came out the same. I do not know what I expected.',
   'Breakfast was labelled "paella". I respect the ambition.',
 ];
-export const POOL_KNOCK = [ // once she knows she is not the only one awake
+export const POOL_KNOCK = [ // once Rodney knows the station is not the only thing awake
   'Three knocks at ten past three. I have stopped telling myself it is the pipes.',
   'I knocked on the floor with a spanner before bed. Nothing. Then, about when I had stopped listening, something.',
   'It never knocks when the oxygenator is running. I think it is being considerate.',

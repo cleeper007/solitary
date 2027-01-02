@@ -1,4 +1,4 @@
-// Field notes: Tess's sketches of what lives here, the Notes page in the wrist computer, and the small card when something new goes in the book.
+// Field notes: Rodney's sketches of what lives here, the Notes page in the wrist computer, and the small card when something new goes in the book.
 import { h, fill, fmtDist } from './ui.js';
 
 // ------------------------------------------------------------------ sketches, drawn on a 160 x 120 page. ink = pencil, glow = the light they make
