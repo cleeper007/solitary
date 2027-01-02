@@ -104,7 +104,7 @@ export async function createPlayer(G) {
   P.setIndoors = v => { v = !!v; if (v === P.indoors) return; P.indoors = v; G.events.emit('indoors', v); };
 
   // ---------- actions
-  let actClip = null, actT = 0, actW = 0, actOpt = null, actEv = 0, actEnding = false, reach = null, reachW = 0;
+  let actClip = null, actT = 0, actW = 0, actOpt = null, actEv = 0, actEnding = false, reachLean = 0, reachTwist = 0; const arms = ['R', 'L'].map(hand => ({ hand, p: null, off: true, w: 0, s: { x: 0, v: 0 }, tool: null, palm: .12, lean: 0 }));
   P.play = (name, o = {}) => {
     const c = clips[name]; if (!c) { console.warn('[player] no clip', name); queueMicrotask(() => o.onDone?.(false)); return { stop() {} }; }
     const def = ACTIONS[name] || { layer: 'full' };
@@ -124,7 +124,9 @@ export async function createPlayer(G) {
   /** seconds a careful person in a heavy suit needs between two poses: mostly hip height, then the largest joint angle */
   function travel(a, b) { let m = 1; for (let i = 0; i < bodyN * 4; i += 4) { const k = bodyK[i >> 2] * 4, d = Math.abs(a.q[k] * b.q[k] + a.q[k + 1] * b.q[k + 1] + a.q[k + 2] * b.q[k + 2] + a.q[k + 3] * b.q[k + 3]); if (d < m) m = d; } return Math.min(.85, Math.abs(a.h[2] - b.h[2]) * 1.15 + 2 * Math.acos(Math.min(1, m)) * .15); }
   const bodyK = Object.values(B), bodyN = bodyK.length;
-  P.reach = (target, hand = 'R') => { reach = target ? { p: target.isVector3 ? target : new V3(...target), hand } : reach && { ...reach, off: true }; };
+  /** lead a glove onto a world point: reach(V3), reach(V3, 'L'), or both at once with reach({ L, R }). Vectors are followed if they move. reach(null) lets go.
+   *  tool: a point in the hand bone's own space that should touch instead of the palm (a hammer head). lean: 1 lets the waist bend when the arms are too short, standing or kneeling. */
+  P.reach = (target, hand = 'R', { tool = null, palm = .12, lean = 0 } = {}) => { const two = target && !target.isVector3 && !Array.isArray(target); for (const a of arms) { const t = two ? target[a.hand] : target && a.hand === hand ? target : null; a.off = !t; if (t) { a.p = t.isVector3 ? t : new V3(...t); a.tool = tool; a.palm = palm; a.lean = lean; } } };
   let lastFade = 0.3;
 
   // ---------- seat
@@ -301,10 +303,18 @@ export async function createPlayer(G) {
   }
   function handIK(dt) {
     yokeIK();
-    const o = actOpt, want = reach && !reach.off ? (actClip?.x.reach ? curve(actClip.x.reach, actT) : 1) : 0; reachW = clamp(spring(reachS, want, 1.7, 1, dt), 0, 1); if (reachW < .002 || !reach) { if (reach?.off) reach = null; return; }
-    const S = reach.hand, a = B['upper_arm.' + S], b = B['forearm.' + S], h = B['hand.' + S]; const t = object.worldToLocal(V().copy(reach.p)); if (t.z < .1) return;
-    const sh = V().fromArray(rig.P, a * 3), cur = V().fromArray(rig.P, h * 3), dir = V().copy(t).sub(sh), L = dir.length(), palm = .12; t.copy(sh).addScaledVector(dir, Math.min(L - palm, .53) / L);
-    ik2(a, b, h, cur.lerp(t, reachW), V(S === 'R' ? -.6 : .6, -.8, -.2), .15 * reachW); rig.fk(pose, b);
+    const x = actClip?.x; let on = 0, need = 0, side = 0;
+    for (const a of arms) { const cv = x && (x['reach' + a.hand] ?? x.reach), want = a.off || !a.p ? 0 : cv ? curve(cv, actT) : 1; a.w = clamp(spring(a.s, want, x?.reachF ?? 1.7, 1, dt), 0, 1); if (a.w > .002 && a.p) { on++; const n = aim(a) * a.lean; need = Math.max(need, n); side += a.hand === 'L' ? -n : n; } }
+    reachLean = damp(reachLean, clamp(need / .36, 0, .42), 11, dt); reachTwist = damp(reachTwist, clamp(side / .36, -.55, .55), 11, dt); if (!on && reachLean < .003 && Math.abs(reachTwist) < .003) return;
+    if (reachLean > .003 || Math.abs(reachTwist) > .003) { for (const n of SPINE) rig.rotModel(pose, n, eq(reachLean * .34, reachTwist * .34, 0)); rig.rotModel(pose, B.neck, eq(-reachLean * .6, -reachTwist * .8, 0)); rig.fk(pose); } // arms too short: bend at the waist, the far shoulder coming round, eyes still on the work
+    for (const a of arms) { if (a.w < .002 || !a.p) continue; aim(a); if (a.k < .002) continue; const S = a.hand; ik2(B['upper_arm.' + S], B['forearm.' + S], B['hand.' + S], V().fromArray(rig.P, B['hand.' + S] * 3).lerp(aimT, a.k), V(S === 'R' ? -.6 : .6, -.8, -.2), .15 * a.k); rig.fk(pose, B['forearm.' + S]); }
+  }
+  // where the wrist has to be for this arm, in model space, and by how much the arm alone falls short of it
+  const aimT = new V3(), SPINE = ['spine.001', 'spine.002', 'spine.003'].map(n => B[n]);
+  function aim(a) {
+    const S = a.hand, t = aimT; if (P.seated) object.worldToLocal(t.copy(a.p)); else { const s = Math.sin(P.yaw), c = Math.cos(P.yaw), dx = a.p.x - P.pos.x, dz = a.p.z - P.pos.z; t.set(dx * c - dz * s, a.p.y - P.pos.y - hop.x, dx * s + dz * c); }
+    a.k = a.w * sstep(-.05, .12, t.z); const sh = V().fromArray(rig.P, B['upper_arm.' + S] * 3); if (a.tool) { t.sub(V().copy(a.tool).applyQuaternion(Q().fromArray(rig.W, B['hand.' + S] * 4))); return Math.max(0, t.distanceTo(sh) - (a.lean ? .555 : .53)) * a.k; }
+    const dir = V().copy(t).sub(sh), L = dir.length() || 1, far = L - a.palm; t.copy(sh).addScaledVector(dir, Math.min(far, (a.lean ? .555 : .53)) / L); return Math.max(0, far - (a.lean ? .555 : .53)) * a.k;
   }
   const curve = (k, t) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return lerp(k[i - 1][1], k[i][1], sstep(k[i - 1][0], k[i][0], t)); return k.at(-1)[1]; };
 
@@ -469,7 +479,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,uDirtCol*(.75+.5*dm),dA*.82); roughnessFac
     object.updateMatrixWorld(true); fxUpdate(dt);
     P.state = P.dead ? 'dead' : P.seated ? 'seated' : !P.grounded ? (P.vel.y > 0 ? 'jump' : 'fall') : P.busy ? 'action' : landClip && landT < .25 ? 'land' : P.speed < .12 ? (P.crouch ? 'crouch' : 'idle') : P.speed < (FWD[0].v + FWD[1].v) / 2 ? 'walk' : P.speed < (FWD[1].v + FWD[2].v) / 2 ? 'lope' : 'sprint';
   };
-  const reachS = spr(); let actMask = null, wasUp = null; const hop = spr(); const _zero = new V3();
+  let actMask = null, wasUp = null; const hop = spr(); const _zero = new V3();
   function fxUpdate(dt) { const cd2 = G.camera.position.distanceToSquared(P.pos); setLod(G.quality === 'low' || cd2 > (farLod ? 121 : 156)); lampI = damp(lampI, P.lamps ? 1 : 0, 14, dt); spot.intensity = lampI * P.lampPower; for (const m of lampMats) if (m.emissive) { m.emissive.setHex(0xfff1dc); m.emissiveIntensity = lampI * 6; } footY.value = P.pos.y; statusLights(); drawWrist(dt); }
   P.update = dt => { if (!G.controller) P.animate(dt); };
   P.pose = pose; P.feet = feet;
@@ -502,7 +512,7 @@ function fallbackSuit(scene) {
     world('DEF-shoulder.' + s, new THREE.SphereGeometry(.12, 20, 14), T, [.2 * q, 1.44, -.05]);
   }
   world('DEF-hips', new THREE.SphereGeometry(.2, 24, 16), W, [0, .95, -.01], [1, .75, .85]); world('DEF-spine.001', new THREE.SphereGeometry(.2, 24, 16), W, [0, 1.12, -.01], [1, .7, .85]);
-  world('DEF-spine.003', new THREE.CapsuleGeometry(.2, .16, 8, 24), W, [0, 1.32, 0], [1, 1, .85]); world('DEF-spine.003', new THREE.BoxGeometry(.4, .62, .2), D, [0, 1.3, -.28]); world('DEF-spine.003', new THREE.TorusGeometry(.14, .03, 10, 28), T, [0, 1.53, 0]);
+  world('DEF-spine.003', new THREE.CapsuleGeometry(.2, .16, 8, 24), W, [0, 1.32, 0], [1, 1, .85]); world('DEF-spine.003', new THREE.BoxGeometry(.4, .62, .2), D, [0, 1.3, -.28]); world('DEF-spine.003', new THREE.TorusGeometry(.14, .03, 10, 28), T, [0, 1(a.lean ? .555 : .53), 0]);
   world('DEF-spine.003', new THREE.BoxGeometry(.2, .12, .08), D, [0, 1.3, .18]);
   world('DEF-head', new THREE.SphereGeometry(.185, 32, 24), W, [0, 1.71, 0]); world('DEF-head', new THREE.SphereGeometry(.165, 32, 24), V, [0, 1.71, .04]);
   return g;
