@@ -290,7 +290,8 @@ export async function createSurvival(G) {
     applyWorld() {
       const W = G.world?.setState ? (a, b) => { try { G.world.setState(a, b); } catch (e) { console.warn('setState', a, e); } } : () => {};
       const st = S.st;
-      st.panels.forEach((p, i) => W(`panel_${i}`, !p.up ? 'scattered' : p.dust > 0.35 ? 'dusty' : 'ok'));
+      const job = G.controller?.task, lifting = job?.shown && !job.dropped ? job.it.id : ''; // one that is in the hands right now stays there
+      st.panels.forEach((p, i) => W(`panel_${i}`, !p.up ? (lifting === `panel_${i}` ? 'ok' : 'scattered') : p.dust > 0.35 ? 'dusty' : 'ok'));
       st.breaches.forEach((b, i) => W(`breach_${i}`, b ? 'open' : 'patched'));
       st.planters.forEach((p, i) => W(`planter_${i}`, p.g));
       W('lights', st.blackout ? 0 : st.on.heat ? 1 : 0.55);

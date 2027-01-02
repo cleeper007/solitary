@@ -252,10 +252,13 @@ export async function createController(G) {
     }
     k.turn = (k.turn ?? 0) + dt; return k.turn > .7 || (Math.abs(wrapPi(k.yaw - P.yaw)) < .2 && P.speed < .5);
   }
+  const grip = k => { try { k.it.grips(k); } catch (e) { console.warn(e); } };
   function work(k) { // start the clip, fitted to what is left of the hold
     k.phase = 'do'; k.t = 0; const plan = k.plan = T.plan(k.rec, Math.max(.05, k.hold * (1 - k.p0))); if (!plan) { k.rec = null; return; } k.tc = plan.tc; const f = k.rec.fade ?? [.25, .35];
     k.h = P.play(plan.name, { layer: 'full', lock: true, loop: false, fadeIn: f[0], fadeOut: f[1], onEvent: nm => { T.touch(k, nm); G.events.emit('interactEvent', { id: k.it.id, event: nm, action: k.rec.name, item: k.it }); } });
-    if (k.rec.reach) { const s = Math.sin(P.yaw), c = Math.cos(P.yaw), d = Math.hypot(k.at.x - P.pos.x, k.at.z - P.pos.z), l = clamp(d, .42, .66); k.at.x = P.pos.x + s * l; k.at.z = P.pos.z + c * l; k.at.y = clamp(k.at.y, P.pos.y + .75, P.pos.y + 2.05); k.to = k.at.clone(); P.reach(k.to, 'R'); }
+    if (!k.rec.reach) return; const g = k.it.grips, low = k.rec.ground;
+    if (g) { k.R = k.at.clone(); k.L = k.rec.reach === 2 ? k.at.clone() : null; k.tip = k.rec.tip ? new V3() : null; grip(k); P.reach({ R: k.R, L: k.L }, 'R', { tool: k.tip, palm: low ? .15 : .1, lean: 1 }); return; } // the thing itself says where the hands go, every frame
+    if (k.rec.reach === 2) return; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), d = Math.hypot(k.at.x - P.pos.x, k.at.z - P.pos.z), l = clamp(d, low ? .3 : .42, .66); k.at.x = P.pos.x + s * l; k.at.z = P.pos.z + c * l; k.at.y = low ? P.groundAt(k.at.x, k.at.z, P.pos.y) + .04 : clamp(k.at.y, P.pos.y + .75, P.pos.y + 2.05); k.to = k.at.clone(); P.reach(k.to, 'R', low ? { lean: 1, palm: .15 } : {});
   }
   function interact(dt) {
     const able = P.enabled && C.enabled && !P.seated && !P.dead && P.grounded && !uiOpen() && !C.photoOn && !C.cineOn && (!P.busy || task || P.softAct); let best = null, bs = 1e9;
@@ -265,7 +268,7 @@ export async function createController(G) {
     }
     if (task && best !== cur) { if (!G.interactables.includes(cur) || !enabled(cur) || !able) letGo(); else best = cur; }
     if (best !== cur) { if (task) letGo(); cur = best; prog = 0; }
-    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null; if (tail) { tail.over += dt; tail.t += dt; if (P.action !== tail.plan.name && !tail.dropped || tail.dropped && tail.over > .32) tail = null; }
+    chain.t -= dt; if (kept && (kept.t -= dt) < 0) kept = null; if (tail) { tail.over += dt; tail.t += dt; if (tail.R && !tail.dropped) grip(tail); if (P.action !== tail.plan.name && !tail.dropped || tail.dropped && tail.over > .32) tail = null; }
     if (!input.interact) need = false;
     if (cur && (input.interact || latch) && !need) {
       if (!task) { task = begin(cur, (+live(cur, 'hold', 0) || 0) * (chain.t > 0 && chain.k && kin(cur.id) === chain.k ? 1 - .12 * Math.min(3, chain.n) : 1)); tail = null; }
@@ -277,9 +280,9 @@ export async function createController(G) {
         else if (k.phase === 'do') {
           k.t += dt; auto = null; const pl = k.plan, tc = Math.max(k.tc, 1e-3); prog = k.hold > .15 ? Math.min(.999, k.p0 + (1 - k.p0) * k.t / Math.max(tc * .98, .05)) : 0;
           if (k.rec) {
-            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (pl.walk) for (const w of pl.walk) if (k.t > w[0] && k.t < w[1]) { const s = Math.sign(w[2]); auto = { x: Math.sin(P.yaw) * s, z: Math.cos(P.yaw) * s, v: w[2] * s }; } // give way as it comes over, then push it home
+            P.faceYaw = k.yaw; if (pl.turn && k.t > pl.turn[0]) P.faceYaw = k.yaw = live(k.it, 'away', k.yaw); if (k.R) { grip(k); if (k.walk) auto = k.walk; }
             if (pl.rub && k.to) { const [a, b, n] = pl.rub, u = clamp((k.t - a) / (b - a), 0, 1); rub[0] = rub[1] = 0; if (u > 0) { k.rec.stroke(u, n, rub); const e = Math.min(1, (k.t - a) / .15); rub[0] *= e; rub[1] *= e; const q = Math.floor(u * n) + 1; if (q > k.rubs && q <= n) { k.rubs = q; T.touch(k, 'rub'); } } k.to.set(k.at.x - Math.cos(P.yaw) * rub[0], k.at.y + rub[1], k.at.z + Math.sin(P.yaw) * rub[0]); }
-            if (!k.shown && k.it.preview && k.t >= tc * (k.it.previewAt ?? .5)) { k.shown = true; try { k.it.preview(true); } catch (e) { console.warn(e); } } T.follow();
+            if (!k.shown && k.it.preview && k.t >= (pl.show ?? tc * (k.it.previewAt ?? .5))) { k.shown = true; k.shownAt = k.t; try { k.it.preview(true); } catch (e) { console.warn(e); } } T.follow();
           }
           if (k.t >= k.tc) { const it = cur; letGo(true); need = true; { const q = kin(it.id); chain = { k: q, n: chain.t > 0 && chain.k === q ? chain.n + 1 : 1, t: 22 }; } try { it.onUse?.(it); } catch (e) { console.error('[use]', it.id, e); } G.events.emit('use', { id: it.id, item: it }); lastSent = null; }
         }
@@ -404,7 +407,7 @@ export async function createController(G) {
   };
   C.keys = keys; C.reset = () => { first = true; };
   C.yaw = P.yaw; if (G.params.has('camyaw')) C.yaw = +G.params.get('camyaw') * Math.PI / 180; if (G.params.has('campitch')) C.pitch = +G.params.get('campitch') * Math.PI / 180;
-  G.events.on('teleport', () => { first = true; C.yaw = P.yaw; });
+  G.events.on('teleport', () => { letGo(); tail = kept = null; prog = 0; first = true; C.yaw = P.yaw; }); // a job does not follow the player to another place
   if (G.params.has('fwd')) C.debugDrive({ forward: +G.params.get('fwd'), run: G.params.has('run'), walk: G.params.has('walk') });
   return C;
 }

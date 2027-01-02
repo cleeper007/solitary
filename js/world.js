@@ -415,7 +415,7 @@ export async function createWorld(G) {
   let snap = true; // first applies jump straight to the state, later ones animate
   W.setState = (id, v) => {
     const same = W.state[id] === v; W.state[id] = v; let m;
-    if ((m = /^panel_(\d)$/.exec(id))) { const p = PANELS[+m[1]]; if (!p) return; p.kt = v === 'scattered' ? 0 : 1; p.dt = v === 'ok' ? .06 : v === 'dusty' ? .72 : .80; if (snap) { p.k = p.kt; p.d = p.dt; } p.live = true; const q = p.kt ? p.ok : p.sc; items.get(id).pos.set(q.p.x, gy(q.p.x, q.p.z) + (p.kt ? 1.05 : .7), q.p.z); const c = PC[+m[1]]; c.x = q.p.x; c.z = q.p.z; c.yaw = p.kt ? 0 : new THREE.Euler().setFromQuaternion(q.q, 'YXZ').y; c.hx = p.kt ? 1.55 : 1.5; c.hz = p.kt ? .8 : .7; return; }
+    if ((m = /^panel_(\d)$/.exec(id))) { const p = PANELS[+m[1]]; if (!p) return; p.kt = v === 'scattered' ? 0 : 1; p.dt = v === 'ok' ? .06 : v === 'dusty' ? .72 : .80; if (snap) { p.k = p.kt; p.d = p.dt; } p.live = true; const q = p.kt ? p.ok : p.sc; items.get(id).pos.set(q.p.x, gy(q.p.x, q.p.z) + (p.kt ? 1.05 : .7), q.p.z); const c = PC[+m[1]]; c.x = q.p.x; c.z = q.p.z; c.yaw = p.kt ? 0 : new THREE.Euler().setFromQuaternion(q.q, 'YXZ').y; c.hx = p.kt ? 1.55 : [1.5, 1.5, .4][m[1] % 3]; c.hz = p.kt ? .8 : [.5, .2, 1.05][m[1] % 3]; /* on its back, on its face, on end */ return; }
     if ((m = /^breach_(\d)$/.exec(id))) { const o = v !== 'patched'; for (const [k, s] of [['open', o], ['patched', !o]]) if (groups[`breach_${m[1]}_${k}`]) groups[`breach_${m[1]}_${k}`].visible = s; if (+m[1] === 1) U.uTearOpen.value = o ? 1 : 0; return; }
     if ((m = /^planter_(\d)$/.exec(id))) { const p = PL[+m[1]]; if (!p) return; const n = typeof v === 'object' ? v.g ?? 0 : +v || 0; if (p.t !== n || !p.seen) { p.t = n; if (snap || !p.seen) p.g = n; p.seen = true; cropDirty = true; } return; }
     if (id === 'mast') { T.mast = v === 'up' ? 1 : 0; if (snap) S.mast = T.mast; }
@@ -523,7 +523,7 @@ export async function createWorld(G) {
     // mast: heavy, slow at first
     if (S.mast !== T.mast) S.mast = clamp(S.mast + Math.sign(T.mast - S.mast) * dt / 5); if (groups.mast) { const e = S.mast * S.mast * (3 - 2 * S.mast), fell = 1 - e; groups.mast.rotation.set(-1.535 * fell * Math.cos(.7), 0, 1.535 * fell * Math.sin(.7)); groups.mast.position.y = gy(ORIGIN.mast[0], ORIGIN.mast[2]) + .14 + .16 * fell; }
     if (W.rotor) W.rotor.rotation.y += dt * (env.wind?.length?.() ?? 4) * 1.3;
-    let mv = false; for (const p of PANELS) if (p.k !== p.kt || Math.abs(p.d - p.dt) > .002) { p.k = clamp(p.k + Math.sign(p.kt - p.k) * Math.min(dt / 1.6, Math.abs(p.kt - p.k))); p.d = damp(p.d, p.dt, 2.2, dt); mv = true; } if (mv) layPanels();
+    let mv = false; for (const p of PANELS) if (p.k !== p.kt || Math.abs(p.d - p.dt) > .002) { p.k = clamp(p.k + Math.sign(p.kt - p.k) * Math.min(dt / 1.85, Math.abs(p.kt - p.k))); p.d = damp(p.d, p.dt, 2.2, dt); mv = true; } if (mv) layPanels();
     for (const p of PL) if (Math.abs(p.g - p.t) > .003) { p.g = damp(p.g, p.t, 1.2, dt); cropDirty = true; } if (cropDirty && (frames % 3 === 0 || snap)) { layCrops(); cropDirty = false; }
     autoDoors(dt);
 
